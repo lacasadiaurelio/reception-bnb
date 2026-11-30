@@ -1,4 +1,5 @@
-## Novità della 1.10.2
+## Novità della 1.10.3
 
-- **Contratti**: nuovo pulsante "Importa da file…" per caricare un contratto dal computer (Word, PDF, ODT, RTF, testo). Il programma riconosce da solo i campi (nome, nascita, residenza, codice fiscale, date).
-- **Anteprima prima di stampare**: "Stampa contratto" mostra prima il contratto compilato, poi si stampa.
+- **Messaggi WhatsApp più completi**: nuovi segnaposto (nome e cognome, date estese, notti, ospiti, orari di check-in e check-out, dotazioni, contatti), nuovo messaggio "Conferma completa", pulsanti per inserire i segnaposto e anteprima di esempio.
+- **Testo modificabile prima dell'invio** nella scheda prenotazione.
+- **Contratti in formato A4**: impaginazione pronta per la stampa, con le firme del conduttore e del locatore ciascuna sopra la propria riga.
