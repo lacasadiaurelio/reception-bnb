@@ -1,6 +1,5 @@
-## Novità della 1.12.0
+## Novità della 1.13.0
 
-- **Barra in alto solo informativa**: mostra il titolo della schermata e il centro notifiche, senza comandi.
-- **Barra azioni in basso a destra**: tutti i comandi di ogni schermata (Salva, Nuovo preventivo, Nuovo contratto, filtri, mese del calendario…) sono ora raccolti qui.
-- **Impostazioni** è nel menu a sinistra, sotto Alloggi, con l'icona a ingranaggio.
-- **Riepilogo**: "Nuova prenotazione" e "Sincronizza da Booking" sono due riquadri in cima alla schermata.
+- **Scheda prenotazione avanzata**: aprendo una prenotazione dall'elenco trovi quattro sezioni a schede: Soggiorno, Messaggio, Ricevuta e Contratto. Il contratto non è più dentro la scheda del soggiorno.
+- La nuova prenotazione resta la finestra semplice e veloce.
+- Il riepilogo di notti e importi resta sempre visibile.
