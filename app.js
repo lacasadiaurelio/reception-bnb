@@ -246,16 +246,31 @@ function notifOff(keys) {
   Object.keys(off).forEach(k => { if (now - off[k] > 150 * 864e5) delete off[k]; });
   save(); render();
 }
-function taxDue() {
-  const d = Number(S.settings.taxDay); if (!d || d < 1 || d > 31) return null;
-  const t = todayStr(), ym = t.slice(0, 7), [Y, M] = ym.split('-').map(Number), due = Math.min(d, new Date(Y, M, 0).getDate());
-  if (Number(t.slice(8, 10)) < due) return null;
-  const key = 'tax:' + ym; if ((S.settings.notifOff || {})[key]) return null;
-  return { key, due: p2(due) + '/' + p2(M) };
+/* promemoria dei collegamenti: data e ora, attivabili con un flag; se "ogni mese" si sposta da solo al mese dopo */
+function linkDue() {
+  const now = new Date(), out = [];
+  (S.settings.links || []).forEach(x => {
+    const r = x.rem; if (!r || !r.on || !/^\d{4}-\d{2}-\d{2}$/.test(r.date || '')) return;
+    const at = new Date(r.date + 'T' + (/^\d{2}:\d{2}$/.test(r.time || '') ? r.time : '09:00') + ':00');
+    if (isNaN(at) || at > now) return;
+    const key = 'lk:' + x.id + ':' + r.date + ' ' + (r.time || '');
+    if ((S.settings.notifOff || {})[key]) return;
+    out.push({ id: x.id, name: String(x.name || '').trim() || 'Collegamento', key, when: itDate(r.date) + (r.time ? ' ore ' + r.time : '') });
+  });
+  return out;
+}
+function linkDone(id) {
+  const x = (S.settings.links || []).find(l => l.id === id); if (!x || !x.rem) return;
+  const r = x.rem;
+  if (r.repeat === 'month') {
+    const [Y, M, D] = r.date.split('-').map(Number); let y = Y, m = M; const t = todayStr();
+    do { m++; if (m > 12) { m = 1; y++; } r.date = y + '-' + p2(m) + '-' + p2(Math.min(D, new Date(y, m, 0).getDate())); } while (r.date <= t);
+  } else r.on = false;
+  save(true); render();
 }
 function notifiche() {
-  const n = [], c = conflictIds(), td = taxDue();
-  if (td) n.push({ k: td.key, l: 'warn', t: 'Tassa di soggiorno: versamento', h: 'Il versamento al Comune è previsto per il ' + td.due + '. Quando l\'hai fatto, eliminando questa notifica togli anche il promemoria dal Riepilogo.' });
+  const n = [], c = conflictIds();
+  linkDue().forEach(x => n.push({ k: x.key, l: 'warn', t: '⏰ ' + x.name, h: 'Promemoria del ' + x.when + '. <a href="#" data-act="linkdone" data-id="' + esc(x.id) + '">Segna come fatto</a>' }));
   if (c.size) n.push({ k: 'conf:' + [...c].sort().join(','), l: 'err', t: 'Prenotazioni sovrapposte', h: 'Risolvile subito: sono le celle rosse nel calendario.' });
   const nb = S.bookings.filter(needsBlock);
   if (nb.length) n.push({ k: 'blk:' + nb.map(b => b.id).sort().join(','), l: 'warn', t: `Da bloccare su ${blockNames()} (${nb.length})`, h: nb.map(b => `<a href="#" data-edit="${b.id}">${esc((unitOf(b.unitId) || {}).name)} ${itDate(b.in)}→${itDate(b.out)}</a>`).join(' · ') });
@@ -313,7 +328,7 @@ function vOggi(top, view) {
   view.innerHTML = banners() + kpiOggi() +
     `<div class="grid g2">${nextCard('Prossimo arrivo', 'in', 'Nessun arrivo in programma.')}${nextCard('Prossima partenza', 'out', 'Nessuna partenza in programma.')}</div>
     <div class="card"><h3>Pulizie da fare (partenze recenti non ancora pulite)</h3>${tbl(clean, 'out', 'Nessuna pulizia in sospeso.')}</div>
-    <div class="card"><h3>Collegamenti utili</h3>${(() => { const td = taxDue(), L = (S.settings.links || []).map((x, i) => ({ n: String(x.name || '').trim(), u: linkUrl(x.url), tax: i === 2 })).filter(x => x.n && x.u); const alert = td ? `<div class="warn" style="margin-bottom:12px">⏰ <b>Versamento della tassa di soggiorno</b>: previsto per il ${td.due}. <button class="sm" data-act="taxdone" style="margin-left:8px">Segna come fatto</button></div>` : ''; return L.length ? `${alert}<div class="row">${L.map(x => `<a class="btnlink${x.tax && td ? ' due' : ''}" href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.n)} ↗</a>`).join('')}</div><p class="mut" style="margin:10px 0 0">I collegamenti si cambiano in Impostazioni → Collegamenti.</p>` : alert + '<p class="mut" style="margin:0">Nessun collegamento impostato. Puoi aggiungerli in Impostazioni → Collegamenti.</p>'; })()}</div>`;
+    <div class="card"><h3>Collegamenti utili</h3>${(() => { const due = linkDue(), dueIds = new Set(due.map(x => x.id)), L = (S.settings.links || []).map(x => ({ id: x.id, n: String(x.name || '').trim(), u: linkUrl(x.url) })).filter(x => x.n && x.u); const alert = due.map(x => `<div class="warn" style="margin-bottom:8px">⏰ <b>${esc(x.name)}</b>: promemoria del ${esc(x.when)}. <button class="sm" data-act="linkdone" data-id="${esc(x.id)}" style="margin-left:8px">Segna come fatto</button></div>`).join(''); return L.length ? `${alert}<div class="row">${L.map(x => `<a class="btnlink${dueIds.has(x.id) ? ' due' : ''}" href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.n)} ↗</a>`).join('')}</div><p class="mut" style="margin:10px 0 0">I collegamenti si cambiano in Impostazioni → Collegamenti.</p>` : alert + '<p class="mut" style="margin:0">Nessun collegamento impostato. Puoi aggiungerli in Impostazioni → Collegamenti.</p>'; })()}</div>`;
 }
 
 
@@ -404,7 +419,8 @@ function tplKeys() {
   return st.tplOrder.filter(k => k in (st.tpl || {})).map(k => [k, (BUILTIN_TPL.find(x => x[0] === k) || [0, 'Nuovo messaggio'])[1]]);
 }
 const tplName = k => String(((S.settings.tplNames || {})[k]) || '').trim() || (BUILTIN_TPL.find(x => x[0] === k) || [0, 'Nuovo messaggio'])[1];
-function defaultLinks() { return [{ name: 'Alloggiati Web', url: 'https://alloggiatiweb.poliziadistato.it/PortaleAlloggiati/' }, { name: 'Portale delle Questure', url: 'https://questure.poliziadistato.it/' }, { name: 'Tassa di soggiorno', url: '' }]; }
+function newLink(name, url) { return { id: 'l' + uid(), name: name || '', url: url || '', rem: { on: false, date: '', time: '09:00', repeat: '' } }; }
+function defaultLinks() { return [newLink('Alloggiati Web', 'https://alloggiatiweb.poliziadistato.it/PortaleAlloggiati/'), newLink('Portale delle Questure', 'https://questure.poliziadistato.it/'), newLink('Tassa di soggiorno', '')]; }
 function linkUrl(u) { u = String(u || '').trim(); if (!u) return ''; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; return /^https?:\/\/[^\s]+\.[^\s]+/i.test(u) ? u : ''; }
 function getPath(o, p) { return p.split('.').reduce((x, k) => x == null ? x : x[k], o); }
 function setPath(o, p, v) { const k = p.split('.'); const last = k.pop(); const t = k.reduce((x, y) => x[y], o); t[last] = v; }
@@ -450,7 +466,7 @@ function vImpostazioni(top, view) {
     <div class="row"><button class="dng" data-act="resetbrand">Azzera dati dell'attività</button><span class="mut">Svuota nome, contatti, logo, testi e link dei preventivi.</span></div></div>`;
   const prev = `<div class="card"><h3>Preventivi e prenotazioni</h3><div class="grid g3">${inp('settings.depositPct', 'Acconto predefinito (%)', 'number', 'min="0" max="100"')}</div>
     ${area('settings.inclusi', 'Servizi inclusi (testo nei preventivi)', 3)}${area('settings.condizioni', 'Condizioni / regole (testo nei preventivi)', 4, 'Es. cauzione, tassa di soggiorno, orari di arrivo e partenza, politica di cancellazione…')}${area('settings.videos', 'Link video generali (una per riga: titolo|https://…)', 3, 'Canale YouTube|https://…')}</div>`;
-  const lks = `<div class="card"><h3>Collegamenti utili</h3><p class="mut" style="margin-top:0">Compaiono come pulsanti nel Riepilogo. Scrivi il nome e l'indirizzo del sito. Per la tassa di soggiorno usa il portale del tuo Comune, che cambia da paese a paese. Lascia vuoto l'indirizzo per nascondere un pulsante.</p>${[0, 1, 2].map(i => `<div class="grid g2" style="margin-bottom:6px">${inp('settings.links.' + i + '.name', 'Nome del pulsante')}${inp('settings.links.' + i + '.url', 'Indirizzo del sito', 'text', 'placeholder="https://…"')}</div>`).join('')}<div class="grid g3" style="margin-top:6px">${inp('settings.taxDay', 'Giorno del mese per il versamento della tassa di soggiorno', 'number', 'min="1" max="31" placeholder="es. 16"')}</div><p class="mut" style="margin:4px 0 10px">Dal giorno indicato, ogni mese, il pulsante della tassa si evidenzia nel Riepilogo e compare una notifica, finché non la elimini o premi "Segna come fatto". Lascia vuoto per non avere promemoria.</p><div class="row"><button data-act="resetlinks">Ripristina i collegamenti iniziali</button></div></div>`;
+  const lks = `<div class="card"><h3>Collegamenti utili</h3><div class="row" style="margin-bottom:10px"><button class="pri sm" type="button" data-act="linkadd">+ Nuovo collegamento</button></div><p class="mut" style="margin-top:0">Compaiono come pulsanti nel Riepilogo. Scrivi il nome e l'indirizzo del sito (Alloggiati Web, tassa di soggiorno del tuo Comune, commercialista…). Per ognuno puoi attivare un <b>promemoria</b> con data e ora: quando arriva, il pulsante si evidenzia e compare una notifica finché non premi "Segna come fatto". Lascia vuoto l'indirizzo per avere solo il promemoria.</p>${(S.settings.links || []).map((x, i) => { const P = 'settings.links.' + i + '.'; return `<div class="card" style="margin:0 0 10px;padding:12px"><div class="grid g2" style="margin-bottom:6px">${inp(P + 'name', 'Nome del pulsante')}${inp(P + 'url', 'Indirizzo del sito', 'text', 'placeholder="https://…"')}</div><div class="row" style="align-items:flex-end;gap:12px"><label class="feedon" title="Attiva o disattiva il promemoria"><input type="checkbox" data-path="${P}rem.on" ${x.rem && x.rem.on ? 'checked' : ''}> Promemoria</label><div style="min-width:150px">${inp(P + 'rem.date', 'Data', 'date')}</div><div style="min-width:110px">${inp(P + 'rem.time', 'Ora', 'time')}</div><label class="f" style="min-width:150px"><span>Ripeti</span><select data-path="${P}rem.repeat" style="width:100%"><option value="" ${!(x.rem && x.rem.repeat) ? 'selected' : ''}>Una volta</option><option value="month" ${x.rem && x.rem.repeat === 'month' ? 'selected' : ''}>Ogni mese</option></select></label><button type="button" class="sm dng" data-act="linkdel" data-i="${i}" style="margin-left:auto">Elimina</button></div></div>`; }).join('') || '<p class="mut">Nessun collegamento. Premi "+ Nuovo collegamento".</p>'}<div class="row"><button data-act="resetlinks">Ripristina i collegamenti iniziali</button></div></div>`;
   const WTOK = [['nome', 'Nome (solo il primo)'], ['nomecompleto', 'Nome e cognome'], ['alloggio', 'Nome alloggio'], ['arrivo', 'Arrivo 29/08/2026'], ['arrivo_lungo', 'Arrivo 29 agosto 2026'], ['partenza', 'Partenza 31/08/2026'], ['partenza_lunga', 'Partenza 31 agosto 2026'], ['notti', 'Numero notti'], ['ospiti', 'Numero ospiti'], ['totale', 'Totale'], ['acconto', 'Acconto'], ['saldo', 'Saldo'], ['orario_checkin', 'Orario check-in'], ['orario_checkout', 'Orario check-out'], ['dotazioni', 'Elenco dotazioni e regole'], ['contatti', 'Contatti'], ['attivita', 'Nome attività']];
   const msg = `<div class="card"><h3>Messaggi WhatsApp</h3><div class="row" style="margin-bottom:10px"><button class="pri sm" type="button" data-wa="add">+ Nuovo messaggio</button></div><p class="mut" style="margin:0 0 10px">Testi pronti da inviare agli ospiti. Nel testo usa i <b>segnaposto</b> tra graffe (si riempiono dalla prenotazione): clicca un pulsante per inserirlo dove si trova il cursore. Vanno bene anche le emoji (✅ ❌ 🏖️).</p>
       <div class="grid g2">${inp('settings.checkin', 'Orario di check-in', 'text', 'placeholder="es. dopo le 15:00"')}${inp('settings.checkout', 'Orario di check-out', 'text', 'placeholder="es. entro le 10:00"')}</div>
@@ -700,11 +716,13 @@ document.addEventListener('click', async e => {
   if (d.act === 'delunit') { const u = S.units[Number(d.unit)]; if (S.bookings.some(b => b.unitId === u.id)) return alert('Questo alloggio ha prenotazioni: non si può eliminare. Disattivalo con la spunta "Attivo".'); if (S.units.length <= 1) return alert('Deve restare almeno un alloggio.'); if (confirm('Eliminare ' + u.name + '?')) { S.units.splice(Number(d.unit), 1); save(); render(); } return; }
   if (d.nd !== undefined) { notifOff([d.nd]); return; }
   if (d.act === 'notifclear') { notifOff(notifiche().map(x => x.k)); return; }
-  if (d.act === 'taxdone') { const td = taxDue(); if (td) notifOff([td.key]); return; }
+  if (d.act === 'linkdone') { linkDone(d.id); return; }
+  if (d.act === 'linkadd') { (S.settings.links = S.settings.links || []).push(newLink('', '')); save(true); render(); toast('Collegamento aggiunto in fondo'); return; }
+  if (d.act === 'linkdel') { const x = (S.settings.links || [])[+d.i]; if (x && confirm('Elimino il collegamento «' + (x.name || 'senza nome') + '»?')) { S.settings.links.splice(+d.i, 1); save(true); render(); } return; }
   if (d.act === 'addcal') { const u = S.units[Number(d.unit)]; ensureCals(u).push({ id: 'c' + uid(), name: '', url: '', on: true, color: ['#8b5cf6', '#f59e0b', '#14b8a6', '#ec4899', '#84cc16'][u.cals.length % 5] }); save(); return render(); }
   if (d.act === 'delcal') { const u = S.units[Number(d.unit)], c = ensureCals(u)[Number(d.j)]; if (c && !CAL_BASE.some(x => x.id === c.id) && confirm('Eliminare il calendario "' + (c.name || 'senza nome') + '"? Le prenotazioni già lette restano nel programma.')) { u.cals.splice(Number(d.j), 1); save(); render(); } return; }
   if (d.act === 'savenow') { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); save(true); toast('Salvato ✓'); return; }
-  if (d.act === 'resetlinks') { if (confirm('Ripristinare i tre collegamenti iniziali? Le tue modifiche andranno perse.')) { S.settings.links = defaultLinks(); save(); render(); } return; }
+  if (d.act === 'resetlinks') { if (confirm('Ripristinare i collegamenti iniziali? Le tue modifiche ai collegamenti andranno perse.')) { S.settings.links = defaultLinks(); save(); render(); } return; }
   if (d.act === 'new') return openBooking(null);
   if (d.act === 'sync') { if (!S.units.some(u => activeFeeds(u).length)) return toast('Nessun calendario collegato: inserisci l\'indirizzo iCal in Alloggi.'); toast('Aggiornamento da Booking in corso…'); const pr = syncAll(true); render(); return pr; }
   if (d.act === 'logo') { const img = await api.chooseImage(400); if (img) { S.settings.brand.logo = img; save(); render(); } return; }
@@ -1065,7 +1083,9 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.sel && 
   if (!S.settings || !S.settings.backupDir) { try { const bd = await api.defaultBackup(); if (bd) { S.settings = S.settings || {}; S.settings.backupDir = bd; } } catch (_) {} }
   S.settings = Object.assign(defaultState().settings, S.settings); delete S.settings.sync; if (!Array.isArray(S.settings.tplOrder)) S.settings.tpl = Object.assign({}, DEFAULT_TPL, S.settings.tpl); if (!S.settings.tplNames || typeof S.settings.tplNames !== 'object') S.settings.tplNames = {};
   S.settings.brand = Object.assign(defaultState().settings.brand, S.settings.brand);
-  if (!Array.isArray(S.settings.links) || S.settings.links.length < 3) { const dl = defaultLinks(), cur = Array.isArray(S.settings.links) ? S.settings.links : []; S.settings.links = dl.map((x, i) => cur[i] || x); }
+  if (!Array.isArray(S.settings.links)) S.settings.links = defaultLinks();
+  S.settings.links.forEach(x => { if (!x.id) x.id = 'l' + uid(); if (!x.rem || typeof x.rem !== 'object') x.rem = { on: false, date: '', time: '09:00', repeat: '' }; });
+  { const td = Number(S.settings.taxDay); if (td >= 1 && td <= 31) { const x = S.settings.links[2]; if (x && !x.rem.on && !x.rem.date) { const t = todayStr(), Y = +t.slice(0, 4), M = +t.slice(5, 7); let d = Y + '-' + p2(M) + '-' + p2(Math.min(td, new Date(Y, M, 0).getDate())); if ((S.settings.notifOff || {})['tax:' + t.slice(0, 7)]) { const m2 = M === 12 ? 1 : M + 1, y2 = M === 12 ? Y + 1 : Y; d = y2 + '-' + p2(m2) + '-' + p2(Math.min(td, new Date(y2, m2, 0).getDate())); } x.rem = { on: true, date: d, time: '09:00', repeat: 'month' }; } S.settings.taxDay = ''; } }
   S.bookings.forEach(b => { if (b.source === 'whatsapp') b.source = 'direct'; });
   S.units.forEach(u => { ensureCals(u); if (!Array.isArray(u.listino)) { u.listino = seasonsOf(u).map(s => ({ id: uid(), da: s[0], a: s[1], price: s[2], extra: '' })); u.seasons = ''; } if (u.incl == null) u.incl = 2; if (u.extra == null) u.extra = 0; });
   S.quotes = S.quotes || []; S.expenses = S.expenses || []; S.bkAdj = S.bkAdj || []; S.del = S.del || []; S.sync = S.sync || {};
@@ -1080,6 +1100,14 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.sel && 
   syncAll(false);
   setInterval(() => syncAll(false), 15 * 60 * 1000);
   if (typeof syncStart === 'function') syncStart();
+  UI.lkSig = linkDue().map(x => x.key).join('|');
+  setInterval(() => {
+    const due = linkDue(), sig = due.map(x => x.key).join('|'); if (sig === UI.lkSig) return;
+    const fresh = due.filter(x => !(UI.lkSig || '').split('|').includes(x.key)); UI.lkSig = sig;
+    if (fresh.length) toast('⏰ Promemoria: ' + fresh.map(x => x.name).join(', '));
+    const busy = document.getElementById('dlg').open || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+    if (!busy) render(); else UI.refreshPending = true;
+  }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncAll(false); });
 })();
 
