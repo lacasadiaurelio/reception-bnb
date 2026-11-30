@@ -1,0 +1,57 @@
+name: Pubblica versione
+
+# Si avvia da solo quando cambia il numero di versione in package.json
+# (oppure a mano dal pulsante "Run workflow").
+on:
+  push:
+    branches: [main]
+    paths: ['package.json']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Versione e controllo release esistente
+        id: v
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+          if gh release view "v$VER" >/dev/null 2>&1 && gh release view "v$VER" --json assets -q '.assets[].name' | grep -q '\.exe$'; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "La release v$VER ha gia' l'installer: niente da fare."
+          fi
+      - if: steps.v.outputs.skip != 'true'
+        run: npm ci
+      - if: steps.v.outputs.skip != 'true'
+        name: Controllo sintassi
+        run: |
+          node --check main.js
+          node --check preload.js
+          node --check app.js
+      - if: steps.v.outputs.skip != 'true'
+        name: Costruisci installer
+        run: npx electron-builder --win --publish never
+      - if: steps.v.outputs.skip != 'true'
+        name: Pubblica release
+        run: |
+          VER="${{ steps.v.outputs.ver }}"
+          ls -la dist
+          if gh release view "v$VER" >/dev/null 2>&1; then
+            gh release upload "v$VER" "dist/Reception-Setup-$VER.exe" "dist/Reception-Setup-$VER.exe.blockmap" dist/latest.yml --clobber
+          else
+            gh release create "v$VER" "dist/Reception-Setup-$VER.exe" "dist/Reception-Setup-$VER.exe.blockmap" dist/latest.yml --title "Reception $VER" --notes-file RELEASE_NOTES.md --target main
+          fi

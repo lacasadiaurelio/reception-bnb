@@ -1,0 +1,153 @@
+'use strict';
+/* Contratti di locazione: modelli incollati (o importati da Word) nella sezione Contratti, dati dell'ospite inseriti a mano,
+   contratto compilato da stampare e firmare in alloggio. Tutto solo su questo PC, mai sincronizzato.
+   Dipende da app.js (S, save, render, esc, itDate, unitOf, priceFor, toast). */
+const CTR_TOKENS = [
+  ['nome', 'Nome e cognome'], ['nascita_luogo', 'Luogo di nascita'], ['nascita_data', 'Data di nascita'], ['residenza', 'Residenza (città)'],
+  ['indirizzo', 'Indirizzo'], ['cf', 'Codice fiscale'], ['dal', 'Dal'], ['al', 'Al'], ['totale', 'Totale €'], ['acconto', 'Acconto €'],
+  ['acconto_data', 'Data acconto'], ['saldo', 'Saldo €'], ['data', 'Data di oggi']
+];
+const CTR_GUEST = ['nome', 'nascita_luogo', 'nascita_data', 'residenza', 'indirizzo', 'cf'];
+/* Modelli di contratto: solo su questo PC (non fanno parte dei dati sincronizzati). Migra il vecchio testo unico, se c'era. */
+function ctrTpls() {
+  if (!Array.isArray(S.contractTpls)) {
+    S.contractTpls = [];
+    const old = S.settings.contract;
+    if (old && old.text) S.contractTpls.push({ id: 't' + uid(), name: 'Contratto di locazione', text: old.text });
+  }
+  return S.contractTpls;
+}
+const ctrPaid = b => b.source === 'booking' || b.source === 'ical';
+function ctrPick(b) {
+  const T = ctrTpls(), g = ctrOf(b.id), k = ctrPaid(b) ? 'paid' : 'direct';
+  return T.find(x => x.id === g.tpl) || T.find(x => x.uso === k) || T.find(x => !x.uso) || T[0];
+}
+const ctrOf = id => ((S.contracts = S.contracts || {})[id] = S.contracts[id] || {});
+
+/* Trasforma le righe vuote del Word (____) nei campi del modello, in base alle parole che le precedono. */
+function ctrRecognise(t) {
+  const U = '_{3,}';
+  const R = [
+    [new RegExp('(Sig\\.?\\s*)' + U), '$1{nome}'],
+    [new RegExp('(nato\\s+a\\s*)' + U + '\\s*\\(\\s*\\)'), '$1{nascita_luogo}'],
+    [new RegExp('(il\\s*)' + U + '(\\s*,\\s*e\\s+residente)'), '$1{nascita_data}$2'],
+    [new RegExp('(residente\\s+a\\s+in\\s*)' + U), '$1{residenza}'],
+    [new RegExp('(Via\\s*/\\s*piazza,?\\s*)' + U), '$1{indirizzo}'],
+    [new RegExp('(\\bCF\\s*)' + U), '$1{cf}'],
+    [new RegExp('(Euro\\s*)' + U), '$1{totale}'],
+    [new RegExp('(quota\\s*€\\s*)' + U), '$1{acconto}'],
+    [new RegExp('(bonifico\\s+del\\s*)' + U), '$1{acconto_data}'],
+    [new RegExp('(saldo\\s+di\\s*€\\s*)' + U), '$1{saldo}'],
+    [new RegExp('(li\\s*)' + U + '\\s*$', 'm'), '$1{data}'],
+    [/\bdalal\b/i, 'dal {dal} al {al}']
+  ];
+  R.forEach(([re, to]) => { t = t.replace(re, to); });
+  // spazi attorno ai campi inseriti dove nel Word le righe vuote erano attaccate al testo
+  return t.replace(/([A-Za-zàèéìòù.,:])(\{\w+\})/g, '$1 $2').replace(/(\{\w+\})(?=[A-Za-z(])/g, '$1 ').replace(/(\{\w+\})(\s*)(?=,\s*\n|,$)/g, '$1');
+}
+const ctrMissing = t => String(t).split('\n').filter(l => !/^\s*X?[_\s]*$/.test(l)).join('\n').match(/_{3,}/g)?.length || 0; // le righe delle firme non contano
+
+const ctrNum = v => (v === '' || v == null || isNaN(+v)) ? '' : (+v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const ctrDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? itDate(d) : (d || '');
+
+/* Valori del contratto per una prenotazione: dati della prenotazione + dati ospite locali. */
+function ctrVals(b) {
+  const g = (S.contracts && S.contracts[b.id]) || {}, u = unitOf(b.unitId) || {};
+  const calc = (b.in && b.out && b.out > b.in && u) ? priceFor(u, b.in, b.out, b.guests) : 0;
+  const tot = b.total !== '' && b.total != null ? Number(b.total) : calc;
+  const dep = b.deposit !== '' && b.deposit != null ? Number(b.deposit) : Math.round(tot * (S.settings.depositPct || 0)) / 100;
+  const v = {
+    nome: b.guest || g.nome || '', nascita_luogo: g.nascita_luogo || '', nascita_data: ctrDate(g.nascita_data), residenza: g.residenza || '', indirizzo: g.indirizzo || '', cf: (g.cf || '').toUpperCase(),
+    dal: ctrDate(b.in), al: ctrDate(b.out), totale: tot ? ctrNum(tot) : '', acconto: dep ? ctrNum(dep) : '', acconto_data: ctrDate(b.depositDate),
+    saldo: tot ? ctrNum(Math.max(0, tot - (dep || 0))) : '', data: ctrDate(new Date().toISOString().slice(0, 10))
+  };
+  return v;
+}
+const ctrFill = (text, v) => String(text || '').replace(/\{(\w+)\}/g, (m, k) => (k in v) ? (v[k] || '________') : m);
+
+/* ---------- Sezione Contratti (come Alloggi: elenco a sinistra, modello a destra) ---------- */
+function vContratti(top, view) {
+  const T = ctrTpls();
+  top.innerHTML = '<h2>Contratti</h2><button data-act="savenow" title="Le modifiche si salvano anche da sole mentre scrivi">Salva</button><button class="pri" data-ct="add">+ Nuovo contratto</button>';
+  if (UI.ctpl == null || !T[UI.ctpl]) UI.ctpl = 0;
+  const i = UI.ctpl, t = T[i];
+  const list = T.map((x, k) => `<a class="alj ${k === i ? 'on' : ''}" data-ct="sel" data-i="${k}"><b>${esc(x.name || 'Senza nome')}</b><span class="albot"><small>${x.text ? (x.text.length > 1000 ? Math.round(x.text.length / 100) / 10 + 'k caratteri' : x.text.length + ' caratteri') : 'Testo vuoto'}</small></span></a>`).join('');
+  const intro = `<div class="card"><h3>Contratti di locazione</h3><p class="mut" style="margin:0">Crea un contratto per ogni tipo di locazione e incolla il testo. Nel testo scrivi i <b>campi</b> tra graffe, come <b>{nome}</b> o <b>{dal}</b>: dalla scheda di una prenotazione il programma li riempie e puoi stamparlo, o salvarlo in PDF, e farlo firmare in alloggio. Il testo resta <b>solo su questo PC</b>, non va su Google e non si sincronizza.</p></div>`;
+  if (!t) { view.innerHTML = `<div class="alsplit"><div class="alside"><div class="card" style="padding:8px"><p class="mut" style="margin:8px">Nessun contratto.</p></div></div><div class="stack">${intro}<div class="card"><p class="mut" style="margin-top:0">Non hai ancora nessun contratto.</p><button class="pri" data-ct="add">+ Crea il primo contratto</button></div></div></div>`; return; }
+  const toks = CTR_TOKENS.map(([k, l]) => `<button class="sm" type="button" data-ct="tok" data-k="${k}" title="${esc(l)}">{${k}}</button>`).join(' ');
+  const miss = ctrMissing(t.text);
+  const body = `<div class="card"><h3>Dati del contratto</h3>
+      ${inp(`contractTpls.${i}.name`, 'Nome (tipo di locazione)', 'text', 'placeholder="es. Locazione turistica breve"')}
+      <label class="f"><span>Si usa per</span><select data-path="contractTpls.${i}.uso" style="width:100%"><option value="" ${!t.uso ? 'selected' : ''}>Tutte le prenotazioni</option><option value="direct" ${t.uso === 'direct' ? 'selected' : ''}>Prenotazioni dirette (l'ospite paga a me)</option><option value="paid" ${t.uso === 'paid' ? 'selected' : ''}>Booking, Airbnb e altre piattaforme (già pagato)</option></select></label>
+      <p style="margin:14px 0 0"><button class="sm dng" data-ct="del">Elimina questo contratto</button></p></div>
+    <div class="card"><h3>Testo del contratto</h3>
+      <p class="mut" style="margin-top:0">Incolla qui il testo (oppure <a href="#" data-ct="import" style="color:var(--acc)">carica un file dal computer</a>: Word, PDF, ODT, RTF, testo). ${t.text ? (miss ? `<span style="color:#fbbf24">Restano ${miss} righe vuote (____): sostituiscile con un campo o scrivi il testo fisso.</span>` : '<span style="color:#34d399">Nessuna riga vuota rimasta.</span>') : ''}</p>
+      <textarea id="ctrtext" rows="22" data-path="contractTpls.${i}.text" placeholder="Incolla qui il contratto…" style="width:100%;font:13px/1.5 ui-monospace,Consolas,monospace">${esc(t.text)}</textarea>
+      <p class="mut" style="margin:10px 0 4px">Inserisci un campo dove si trova il cursore:</p><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${toks}</div>
+      <div class="row"><button data-ct="recog">Riconosci i campi dalle righe vuote</button><button data-ct="prev">Mostra un esempio</button></div>
+      <div id="ctrprev" class="mut" style="white-space:pre-wrap;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px;max-height:320px;overflow:auto" hidden></div></div>`;
+  view.innerHTML = `<div class="alsplit"><div class="alside"><div class="card" style="padding:8px">${list}</div></div><div class="stack">${intro}${body}</div></div>`;
+}
+const SAMPLE = { nome: 'Mario Rossi', nascita_luogo: 'Milano (MI)', nascita_data: '01/02/1980', residenza: 'Torino (TO)', indirizzo: 'Via Esempio 1', cf: 'RSSMRA80B01F205X', dal: '10/07/2027', al: '17/07/2027', totale: '700,00', acconto: '210,00', acconto_data: '15/06/2027', saldo: '490,00', data: '01/07/2027' };
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-ct]'); if (!b) return; e.preventDefault();
+  const k = b.dataset.ct, T = ctrTpls(), t = T[UI.ctpl || 0];
+  if (k === 'add') { T.push({ id: 't' + uid(), name: 'Contratto ' + (T.length + 1), text: '' }); UI.ctpl = T.length - 1; save(); render(); }
+  else if (k === 'sel') { UI.ctpl = +b.dataset.i; render(); }
+  else if (!t) return;
+  else if (k === 'del') { if (confirm('Elimino il contratto «' + (t.name || 'senza nome') + '»? Le prenotazioni non cambiano.')) { T.splice(UI.ctpl, 1); UI.ctpl = 0; save(); render(); } }
+  else if (k === 'import') {
+    const r = await api.importDoc(); if (!r) return;
+    if (r.error) { alert('Non riesco a leggere il file: ' + r.error); return; }
+    if (t.text && !confirm('Sostituisco il testo di questo contratto con quello del file?')) return;
+    t.text = ctrRecognise(r.text); if (!t.name || /^Contratto \d+$/.test(t.name)) t.name = r.name.replace(/\.\w+$/, ''); save(); render(); toast('Testo caricato');
+  }
+  else if (k === 'recog') { t.text = ctrRecognise(t.text); save(); render(); }
+  else if (k === 'prev') { const p = document.getElementById('ctrprev'); if (p) { p.hidden = !p.hidden; p.textContent = ctrFill(t.text, SAMPLE); } }
+  else if (k === 'tok') {
+    const x = document.getElementById('ctrtext'); if (!x) return; const s = x.selectionStart, en = x.selectionEnd, ins = '{' + b.dataset.k + '}';
+    x.value = x.value.slice(0, s) + ins + x.value.slice(en); x.selectionStart = x.selectionEnd = s + ins.length; x.focus(); x.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+});
+
+/* ---------- Scheda della prenotazione ---------- */
+function ctrSection(b) {
+  const T = ctrTpls(), g = ctrOf(b.id);
+  const f = (k, l, ph, type) => `<label class="f"><span>${l}</span><input type="${type || 'text'}" data-cg="${k}" value="${esc(g[k] || '')}" placeholder="${esc(ph || '')}" style="width:100%"></label>`;
+  return `<section class="bk-sec"><h4>Dati per il contratto</h4>
+    <div class="mut" style="margin-bottom:8px">Nome, date e importi li prende dalla prenotazione. Qui inserisci i dati dal documento: restano solo su questo PC, non vanno su Google e non si sincronizzano.</div>
+    <div class="grid g3">${f('nascita_luogo', 'Nato a', 'Città (prov.)')}${f('nascita_data', 'Data di nascita', '', 'date')}${f('cf', 'Codice fiscale')}</div>
+    <div class="grid g3">${f('residenza', 'Residente a', 'Città (prov.)')}${f('indirizzo', 'Indirizzo', 'Via/piazza e numero')}<span></span></div></section>`;
+}
+function ctrCard(b) {
+  const T = ctrTpls();
+  if (!T.length) return `<div class="sumcard"><div class="mut" style="margin-bottom:6px">Contratto</div><div class="mut" style="font-size:12px">Per usarlo crea un contratto nella sezione <b>Contratti</b> del menu.</div></div>`;
+  const cur = ctrPick(b);
+  return `<div class="sumcard"><div class="mut" style="margin-bottom:6px">Contratto${ctrPaid(b) ? ' · già pagato su piattaforma' : ' · prenotazione diretta'}</div>
+    <select data-cg="tpl" style="width:100%;margin-bottom:8px">${T.map(x => `<option value="${esc(x.id)}" ${x.id === cur.id ? 'selected' : ''}>${esc(x.name || 'Senza nome')}</option>`).join('')}</select>
+    <div id="ctrok" style="margin-bottom:8px;font-size:12px"></div>
+    <div class="row"><button type="button" class="sm pri" data-cb="print" title="Stampa il contratto con i dati inseriti">Stampa contratto</button></div>
+    <div id="ctrmsg" class="mut" style="font-size:12px;margin-top:6px"></div></div>`;
+}
+function ctrBind(dlg, b, read) {
+  if (!dlg.querySelector('[data-cg]') && !dlg.querySelector('[data-cb]')) return;
+  dlg.querySelectorAll('[data-cg]').forEach(i => { const h = () => { ctrOf(b.id)[i.dataset.cg] = i.value; save(); }; i.addEventListener('input', h); i.addEventListener('change', h); });
+  const cur = () => Object.assign({}, b, read()), msg = t => { const m = dlg.querySelector('#ctrmsg'); if (m) m.textContent = t; };
+  const LAB = { nome: 'nome', nascita_luogo: 'luogo di nascita', nascita_data: 'data di nascita', residenza: 'residenza', indirizzo: 'indirizzo', cf: 'codice fiscale', dal: 'data di arrivo', al: 'data di partenza', totale: 'totale' };
+  const status = () => {
+    const el = dlg.querySelector('#ctrok'); if (!el) return; const v = ctrVals(cur()), miss = Object.keys(LAB).filter(k => !v[k]);
+    el.innerHTML = miss.length ? '<span style="color:#fbbf24">Mancano: ' + miss.map(k => LAB[k]).join(', ') + '.</span>' : '<span class="tbadge" style="background:rgba(16,185,129,.15);color:#34d399">✔ Tutti i dati ci sono: puoi stampare</span>';
+  };
+  dlg.addEventListener('input', status); dlg.addEventListener('change', status); status();
+  const tplOf = () => { const sl = dlg.querySelector('select[data-cg="tpl"]'); return ctrTpls().find(x => x.id === (sl && sl.value)) || ctrPick(b); };
+  dlg.querySelectorAll('[data-cb]').forEach(btn => btn.addEventListener('click', async () => {
+    const k = btn.dataset.cb, o = cur(), t = tplOf(); if (!t) return;
+    if (k === 'print') {
+      const v = ctrVals(o), txt = ctrFill(t.text, v), left = ['nome', 'nascita_luogo', 'nascita_data', 'residenza', 'indirizzo', 'cf'].filter(x => !v[x]).length;
+      if (left && !confirm('Mancano ancora ' + left + ' dati dell\'ospite: nel contratto resteranno righe vuote da compilare a penna. Stampo lo stesso?')) return;
+      const h = '<html><head><meta charset="utf-8"><style>body{font:12px/1.5 Arial,sans-serif;margin:34px;color:#111}pre{white-space:pre-wrap;font:inherit;margin:0}</style></head><body><pre>' + esc(txt) + '</pre></body></html>';
+      const r = await api.printHtml(h); msg(r && r.ok ? 'Contratto inviato alla stampante.' : (r && r.reason && r.reason !== 'cancelled' && r.reason !== 'Print job canceled' ? 'Stampa non riuscita: ' + r.reason : 'Stampa annullata.'));
+    }
+  }));
+}

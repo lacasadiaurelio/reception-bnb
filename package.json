@@ -1,0 +1,73 @@
+{
+  "name": "reception-bnb",
+  "productName": "Reception",
+  "version": "1.10.1",
+  "description": "Reception - gestionale per B&B e appartamenti: calendario, prenotazioni, iCal Booking, preventivi, spese e report.",
+  "main": "main.js",
+  "license": "UNLICENSED",
+  "repository": "github:lacasadiaurelio/reception-bnb",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9",
+    "pdfjs-dist": "^4.9.155"
+  },
+  "devDependencies": {
+    "electron": "33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "app.reception.bnb",
+    "productName": "Reception",
+    "asarUnpack": ["node_modules/pdfjs-dist/legacy/build/**"],
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "style.css",
+      "app.js",
+      "bookingpdf.js",
+      "sync-core.js",
+      "sync-mobile.js",
+      "sync-gas.js",
+      "sync-ui.js",
+      "lanpair.js",
+      "docx.js",
+      "contract.js",
+      "logo.svg",
+      "icon.png",
+      "package.json"
+    ],
+    "directories": {
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "shortcutName": "Reception",
+      "artifactName": "Reception-Setup-${version}.exe",
+      "include": "build/installer.nsh"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "lacasadiaurelio",
+        "repo": "reception-bnb"
+      }
+    ]
+  }
+}
