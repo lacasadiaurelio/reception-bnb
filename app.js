@@ -31,7 +31,7 @@ function defaultState() {
   const units = [];
   for (let i = 1; i <= 1; i++) units.push({ id: 'u' + i, name: 'Alloggio ' + i, tipo: 'Appartamento', active: true, cin: '', cir: '', feedUrl: '', price: 0, incl: 2, extra: 0, listino: [], seasons: '', matr: '', sing: '', description: '', videos: '', photos: [] });
   return {
-    v: 1, units, bookings: [], quotes: [], expenses: [], bkAdj: [], del: [], sync: {},
+    v: 1, units, bookings: [], quotes: [], expenses: [], bkAdj: [], receipts: [], del: [], sync: {},
     settings: {
       backupDir: '', depositPct: 30,
       brand: { name: '', phone: '', email: '', address: '', site: '', logo: '' },
@@ -194,6 +194,7 @@ function kpiOggi() {
 /* ---------- viste ---------- */
 const NAVI = (d) => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
 const NAV_ICON = {
+  ricevute: NAVI('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'),
   oggi: NAVI('<rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5" rx="1.5"/><rect x="13.5" y="11.5" width="7.5" height="9.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/>'),
   calendario: NAVI('<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
   prenotazioni: NAVI('<rect x="5" y="3.5" width="14" height="17.5" rx="2.5"/><path d="M9 3.5h6v3H9z"/><path d="m9 13 2 2 4-4"/>'),
@@ -202,13 +203,13 @@ const NAV_ICON = {
   conti: NAVI('<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><path d="M4 7.5V17a2 2 0 0 0 2 2h12.5a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18.5 8H6.5A2.5 2.5 0 0 1 4 7.5z"/><circle cx="16" cy="13.5" r="1.1"/>'),
   appartamenti: NAVI('<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/>')
 };
-const NAV = [['oggi', 'Riepilogo'], ['calendario', 'Calendario'], ['prenotazioni', 'Prenotazioni'], ['preventivi', 'Preventivi'], ['contratti', 'Contratti'], ['conti', 'Contabilità'], ['appartamenti', 'Alloggi'], ['impostazioni', 'Impostazioni']];
+const NAV = [['oggi', 'Riepilogo'], ['calendario', 'Calendario'], ['prenotazioni', 'Prenotazioni'], ['preventivi', 'Preventivi'], ['contratti', 'Contratti'], ['ricevute', 'Ricevute'], ['conti', 'Contabilità'], ['appartamenti', 'Alloggi'], ['impostazioni', 'Impostazioni']];
 function render() {
   document.getElementById('side').innerHTML = '<div class="brand"><img src="logo.svg" alt=""><h1>Reception<br><span>Gestionale alloggi</span></h1></div>' +
     NAV.map(([k, l]) => `<a class="${UI.view === k ? 'on' : ''}" data-nav="${k}">${NAV_ICON[k] || ''}<span>${l}</span></a>`).join('') +
     (['available', 'progress', 'ready'].includes(UPD.s) ? (UPD.s === 'available' ? `<a class="updbtn" data-upd="download" title="${esc(UPD.notes || '')}">⬆ Nuova versione ${esc(UPD.v)}<small>Clicca per aggiornare</small></a>` : UPD.s === 'progress' ? `<a class="updbtn busy">⬇ Scaricamento… ${UPD.pct}%</a>` : `<a class="updbtn ready" data-upd="install">⟳ Riavvia e installa<small>Aggiornamento ${esc(UPD.v)} pronto</small></a>`) : '') +
     `${S.settings.backupDir ? `<div class="foot" id="savemsg">${esc(lastSaveMsg)}</div>` : '<a class="bkbtn" data-act="gobackup" title="I dati sono solo su questo PC: scegli una cartella per le copie di sicurezza"><i class="dot am"></i><span>Attiva il backup<small>Dati solo su questo PC</small></span></a>'}${typeof APPVER === 'string' && APPVER ? `<div class="ver">v${esc(APPVER)}${typeof syTag === 'function' ? syTag() : ''}</div>` : ''}`;
-  const v = { oggi: vOggi, calendario: vCalendario, prenotazioni: vPrenotazioni, preventivi: vPreventivi, contratti: (t, v) => vContratti(t, v), conti: vConti, appartamenti: vAppartamenti, impostazioni: vImpostazioni }[UI.view];
+  const v = { oggi: vOggi, calendario: vCalendario, prenotazioni: vPrenotazioni, preventivi: vPreventivi, contratti: (t, v) => vContratti(t, v), ricevute: vRicevute, conti: vConti, appartamenti: vAppartamenti, impostazioni: vImpostazioni }[UI.view];
   const top = document.getElementById('top'), view = document.getElementById('view');
   top.innerHTML = ''; v(top, view); moveActions(top); drawNotif(); enhanceCards();
 }
@@ -543,14 +544,12 @@ function quoteHtml(q) {
   ${S.settings.condizioni ? `<h2>Condizioni</h2><div>${esc(S.settings.condizioni).replace(/\n/g, '<br>')}</div>` : ''}
   <h2>Contatti</h2><div>${esc(B.name)} · WhatsApp ${esc(B.phone)}${B.email ? ' · ' + esc(B.email) : ''}</div></body></html>`;
 }
-function receiptHtml(b, ov) {
-  const u = unitOf(b.unitId) || {}, B = S.settings.brand || {};
-  const n = nightsBetween(b.in, b.out), tot = Number(b.total) || 0, dep = Math.min(b.deposit === '' || b.deposit == null ? Math.round(tot * (S.settings.depositPct || 0)) / 100 : Number(b.deposit) || 0, tot), tax = Number(b.tax) || 0;
-  const mL = k => ({ bonifico: 'bonifico', contanti: 'contanti', booking: 'Booking' }[k] || k || '');
-  const rows = [];
-  if (b.depositPaid && dep > 0) rows.push(['Acconto ricevuto' + (b.depositMethod ? ' (' + mL(b.depositMethod) + ')' : ''), dep]);
-  if (b.balancePaid) rows.push(['Saldo ricevuto' + (b.balanceMethod ? ' (' + mL(b.balanceMethod) + ')' : ''), Math.max(0, tot - (b.depositPaid ? dep : 0))]);
-  const paid = ov != null ? ov : rows.reduce((s, r) => s + r[1], 0), due = Math.max(0, tot - paid);
+function legacyPaid(b) {
+  const tot = Number(b.total) || 0, dep = Math.min(b.deposit === '' || b.deposit == null ? Math.round(tot * (S.settings.depositPct || 0)) / 100 : Number(b.deposit) || 0, tot);
+  return (b.depositPaid && dep > 0 ? dep : 0) + (b.balancePaid ? Math.max(0, tot - (b.depositPaid ? dep : 0)) : 0);
+}
+function receiptHtml(r) {
+  const u = unitOf(r.unitId) || {}, B = S.settings.brand || {}, b = r, paid = Number(r.amount) || 0;
   return `<!doctype html><html><head><meta charset="utf-8"><style>
   body{font:13px/1.5 "Segoe UI",Arial,sans-serif;color:#1b2a33;margin:0;padding:28px 34px}
   .hd{display:flex;align-items:center;gap:16px;border-bottom:3px solid #0e3b4f;padding-bottom:12px;margin-bottom:18px}.hd img{height:56px}
@@ -558,19 +557,18 @@ function receiptHtml(b, ov) {
   .mut{color:#667985}table{border-collapse:collapse;width:100%}td,th{padding:6px 8px;border-bottom:1px solid #dde5ea;text-align:left}th{background:#eef3f6;font-size:12px}
   .r{text-align:right}.tot td{font-weight:700;font-size:15px;border-top:2px solid #0e3b4f}.box{background:#f4f8fa;border-radius:8px;padding:10px 14px}
   </style></head><body>
-  <div class="hd">${B.logo ? `<img src="${B.logo}">` : ''}<div><h1>${esc(B.name || '')}</h1><div class="mut">${esc(B.address || '')}${B.site ? ' · ' + esc(B.site) : ''}</div></div><div style="margin-left:auto;text-align:right"><b>RICEVUTA N. ${esc(b.receiptNo || '')}</b><br><span class="mut">del ${itDate(b.receiptDate || todayStr())}</span></div></div>
+  <div class="hd">${B.logo ? `<img src="${B.logo}">` : ''}<div><h1>${esc(B.name || '')}</h1><div class="mut">${esc(B.address || '')}${B.site ? ' · ' + esc(B.site) : ''}</div></div><div style="margin-left:auto;text-align:right"><b>RICEVUTA N. ${esc(r.no || '')}</b><br><span class="mut">del ${itDate(r.date || todayStr())}</span></div></div>
   <div class="box">Ricevuto da <b>${esc(b.guest || 'ospite')}</b></div>
   <table style="margin-top:16px"><tr><th>Descrizione</th><th class="r">Importo</th></tr>
-  <tr class="tot"><td>Pagamento soggiorno</td><td class="r">${eur(paid)}</td></tr></table>
+  <tr class="tot"><td>${esc(r.note || 'Pagamento soggiorno')}${r.in && r.out ? `<div class="mut" style="font-weight:400;font-size:12px">${esc(u.name || '')} · ${itDate(r.in)} → ${itDate(r.out)}</div>` : ''}</td><td class="r">${eur(paid)}</td></tr></table>
   ${u.cir || u.cin ? `<p class="mut" style="margin-top:14px">${u.cir ? 'CIR ' + esc(u.cir) : ''}${u.cir && u.cin ? ' · ' : ''}${u.cin ? 'CIN ' + esc(u.cin) : ''}</p>` : ''}
   <p class="mut" style="margin-top:22px">Ricevuta di pagamento generica, documento non fiscale. L'eventuale marca da bollo è a cura del cliente.</p>
   <h2>Contatti</h2><div>${esc(B.name || '')}${B.phone ? ' · ' + esc(B.phone) : ''}${B.email ? ' · ' + esc(B.email) : ''}</div></body></html>`;
 }
-function assignReceipt(b) { // numero progressivo per anno, fisso una volta assegnato
-  if (b.receiptNo) return;
+function nextReceiptNo() { // numero progressivo per anno
   const y = todayStr().slice(0, 4);
-  const mx = S.bookings.reduce((m, x) => { const r = /^(\d{4})\/(\d+)$/.exec(x.receiptNo || ''); return r && r[1] === y ? Math.max(m, Number(r[2])) : m; }, 0);
-  b.receiptNo = y + '/' + String(mx + 1).padStart(3, '0'); b.receiptDate = todayStr();
+  const mx = (S.receipts || []).reduce((m, x) => { const r = /^(\d{4})\/(\d+)$/.exec(x.no || ''); return r && r[1] === y ? Math.max(m, Number(r[2])) : m; }, 0);
+  return y + '/' + String(mx + 1).padStart(3, '0');
 }
 function quoteText(q) {
   const u = unitOf(q.unitId) || {}, T = quoteTotals(q), B = S.settings.brand;
@@ -581,6 +579,45 @@ function quoteText(q) {
     (q.validDays ? `\nValido fino al ${itDate(addDays(q.created || todayStr(), Number(q.validDays)))}, salvo disponibilità.` : '');
 }
 
+function vRicevute(top, view) {
+  top.innerHTML = '<h2>Ricevute</h2><button class="pri" data-rc="new">+ Crea ricevuta</button>';
+  const L = S.receipts.slice().sort((a, b) => (b.date + b.no).localeCompare(a.date + a.no));
+  view.innerHTML = `<div class="card"><h3>Ricevute inviate</h3><table><tr><th>N.</th><th>Data</th><th>Ospite</th><th>Alloggio</th><th>Periodo</th><th>Importo</th><th></th></tr>${L.map(r => `<tr><td>${esc(r.no)}</td><td>${itDate(r.date)}</td><td>${esc(r.guest || '—')}</td><td>${esc((unitOf(r.unitId) || {}).name || '')}</td><td>${r.in ? itDate(r.in) + ' → ' + itDate(r.out) : ''}</td><td>${eur(r.amount)}</td><td><button class="sm" data-rc="pdf" data-r="${r.id}">PDF</button> <button class="sm dng" data-rc="del" data-r="${r.id}">Elimina</button></td></tr>`).join('') || '<tr><td colspan="7" class="mut">Nessuna ricevuta rilasciata. Usa "+ Crea ricevuta" e scegli la prenotazione.</td></tr>'}</table></div>`;
+}
+function rcPdf(r) { return api.savePdf(receiptHtml(r), 'Ricevuta-' + r.no.replace('/', '-') + '-' + (r.guest || 'ospite').replace(/[^\w\- ]/g, '') + '.pdf'); }
+function openReceipt(bid) {
+  const dlg = document.getElementById('dlg');
+  const L = S.bookings.filter(b => b.source !== 'block' && b.status !== 'cancelled').sort((a, b) => (b.in || '').localeCompare(a.in || ''));
+  if (!L.length) return toast('Non ci sono prenotazioni per cui rilasciare una ricevuta.');
+  const cur = L.find(b => b.id === bid) || L[0];
+  const lbl = b => `${b.guest || 'Ospite'} · ${(unitOf(b.unitId) || {}).name || ''} · ${itDate(b.in)} → ${itDate(b.out)}`;
+  dlg.innerHTML = `<form method="dialog" id="rf"><div class="h">Crea ricevuta</div><div class="b"><div id="rmsg"></div>
+  <label class="f"><span>Prenotazione</span><select name="b" style="width:100%">${L.map(b => `<option value="${b.id}" ${b.id === cur.id ? 'selected' : ''}>${esc(lbl(b))}</option>`).join('')}</select></label>
+  <div class="grid g2"><label class="f"><span>Data</span><input type="date" name="date" value="${todayStr()}" style="width:100%"></label><label class="f"><span>Importo € <small id="rhint" class="mut"></small></span><input type="number" step="0.01" min="0" name="amount" style="width:100%"></label></div>
+  <label class="f"><span>Causale</span><input name="note" value="Pagamento soggiorno" style="width:100%"></label>
+  <div class="mut">Documento generico di pagamento, non fiscale. Il numero progressivo è ${nextReceiptNo()}.</div></div>
+  <div class="ft"><button type="button" id="rcan">Chiudi</button><button type="submit" class="pri">Crea e salva PDF</button></div></form>`;
+  const f = dlg.querySelector('#rf'), pre = () => { const b = S.bookings.find(x => x.id === f.elements.b.value) || cur, p = legacyPaid(b), t = Number(b.total) || 0; f.elements.amount.value = p > 0 ? p : (t || ''); dlg.querySelector('#rhint').textContent = t ? '(totale soggiorno ' + eur(t) + ')' : ''; };
+  pre(); f.elements.b.onchange = pre;
+  dlg.querySelector('#rcan').onclick = () => dlg.close();
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const b = S.bookings.find(x => x.id === f.elements.b.value), amt = Number(f.elements.amount.value), m = dlg.querySelector('#rmsg');
+    if (!b) return;
+    if (!(amt > 0)) { m.innerHTML = '<div class="warn">Inserisci l\'importo della ricevuta.</div>'; return; }
+    const r = { id: 'rc' + uid(), no: nextReceiptNo(), date: f.elements.date.value || todayStr(), bookingId: b.id, guest: b.guest || '', unitId: b.unitId, in: b.in, out: b.out, amount: amt, note: f.elements.note.value.trim() || 'Pagamento soggiorno' };
+    S.receipts.push(r); save(); dlg.close(); UI.view = 'ricevute'; render();
+    const p = await rcPdf(r); toast(p ? 'Ricevuta ' + r.no + ' salvata' : 'Ricevuta ' + r.no + ' creata');
+  };
+  if (!dlg.open) dlg.showModal();
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-rc]'); if (!t) return; const k = t.dataset.rc;
+  if (k === 'new') return openReceipt(t.dataset.b);
+  const r = S.receipts.find(x => x.id === t.dataset.r); if (!r) return;
+  if (k === 'pdf') { const p = await rcPdf(r); toast(p ? 'PDF salvato' : 'PDF non salvato'); }
+  if (k === 'del' && confirm('Eliminare la ricevuta n. ' + r.no + '? Il numero non verrà riassegnato in automatico se ne esistono di successive.')) { S.receipts = S.receipts.filter(x => x.id !== r.id); save(); render(); }
+});
 function vPreventivi(top, view) {
   top.innerHTML = '<h2>Preventivi</h2><button class="pri" data-qnew>+ Nuovo preventivo</button>';
   const q = UI.quote;
@@ -650,7 +687,7 @@ function openBooking(id, pre) {
     <div class="sumcard"><div class="row"><span class="mut sp">Totale</span><b id="st">—</b></div><div class="row"><span class="mut sp">Acconto</span><b id="sd">—</b></div><div class="row"><span class="mut sp">Da incassare</span><b id="ss" style="color:var(--amber)">—</b></div></div>
     ${isNew ? '' : `<div class="sumcard" data-pane="msg"><div class="mut" style="margin-bottom:6px">Messaggio</div><select id="tplsel" style="width:100%;margin-bottom:8px">${tplKeys().map(([k]) => `<option value="${k}">${esc(tplName(k))}</option>`).join('')}</select><textarea id="wapv" rows="6" style="width:100%;margin-bottom:8px;font-size:12px" title="Puoi modificare il testo prima di inviarlo"></textarea><div class="row" style="gap:6px">${CHANNELS.map(([c, l, i]) => `<button type="button" class="sm chb ${c}" data-ch="${c}" title="Invia con ${l}">${i}<span>${l}</span></button>`).join('')}<button type="button" class="sm" id="cpbtn" title="Copia il testo negli appunti">Copia testo</button></div></div>`}
     ${isNew || b.source === 'block' ? '' : ctrCard(b)}
-    ${isNew || b.source === 'block' ? '' : `<div class="sumcard" data-pane="rcp"><div class="mut" style="margin-bottom:6px">Ricevuta${b.receiptNo ? ' n. ' + esc(b.receiptNo) : ''}</div>${ical || b.source === 'booking' ? `<label class="f" style="margin-bottom:8px"><span>Importo della ricevuta €</span><input type="number" step="0.01" min="0" id="rcpamt" value="${esc(b.total)}" style="width:100%"></label>` : ''}<div class="row"><button type="button" class="sm" id="rcpbtn">Crea ricevuta (PDF)</button></div><div class="mut" id="rcpmsg" style="font-size:12px;margin-top:6px">${ical || b.source === 'booking' ? 'Rilasciala solo se l\'ospite la chiede: indica l\'importo da riportare.' : 'Si crea dai pagamenti segnati come ricevuti.'}</div></div>`}
+    ${isNew || b.source === 'block' ? '' : (() => { const L = S.receipts.filter(r => r.bookingId === b.id); return `<div class="sumcard" data-pane="rcp"><div class="mut" style="margin-bottom:6px">Ricevute di questa prenotazione</div>${L.length ? L.map(r => `<div class="row" style="margin-bottom:4px"><span class="sp">n. ${esc(r.no)} · ${itDate(r.date)}</span><b>${eur(r.amount)}</b></div>`).join('') : '<div class="mut" style="font-size:12px;margin-bottom:6px">Nessuna ricevuta rilasciata.</div>'}<div class="row"><button type="button" class="sm" data-rc="new" data-b="${esc(b.id)}">Crea ricevuta</button></div><div class="mut" style="font-size:12px;margin-top:6px">Si rilascia su richiesta dell'ospite. Tutte le ricevute sono nel menu Ricevute.</div></div>`; })()}
   </aside></div></div><div class="ft">${isNew || ical ? '' : '<button type="button" class="dng" id="delb" style="margin-right:auto">Elimina</button>'}<button type="button" id="cancelb">Chiudi</button><button type="submit" class="pri" id="saveb" value="ok">Salva</button></div></form>`;
   const f = dlg.querySelector('#bf');
   if (!isNew && b.source !== 'block') bkTabs(dlg);
@@ -703,18 +740,6 @@ function openBooking(id, pre) {
     dlg.querySelector('#cpbtn').onclick = async () => { await navigator.clipboard.writeText(txt()); toast('Testo copiato'); };
   }
   if (!isNew && b.source !== 'block') ctrBind(dlg, b, read);
-  const rc = dlg.querySelector('#rcpbtn');
-  if (rc) rc.onclick = async () => {
-    const cur = Object.assign({}, b, read()), msg2 = dlg.querySelector('#rcpmsg');
-    const amtEl = dlg.querySelector('#rcpamt'), ov = amtEl ? Number(amtEl.value) : null;
-    if (amtEl && !(ov > 0)) { msg2.textContent = 'Inserisci l\'importo della ricevuta.'; msg2.style.color = 'var(--warn,#f59e0b)'; return; }
-    if (!amtEl && !cur.depositPaid && !cur.balancePaid) { msg2.textContent = 'Segna prima "Acconto ricevuto" o "Saldo incassato".'; msg2.style.color = 'var(--warn,#f59e0b)'; return; }
-    if (!cur.guest) { msg2.textContent = 'Inserisci il nome dell\'ospite.'; msg2.style.color = 'var(--warn,#f59e0b)'; return; }
-    const st = S.bookings.find(x => x.id === b.id) || b; assignReceipt(st); b.receiptNo = st.receiptNo; b.receiptDate = st.receiptDate; save();
-    cur.receiptNo = st.receiptNo; cur.receiptDate = st.receiptDate;
-    const p = await api.savePdf(receiptHtml(cur, ov), 'Ricevuta-' + st.receiptNo.replace('/', '-') + '-' + (cur.guest || 'ospite').replace(/[^\w\- ]/g, '') + '.pdf');
-    msg2.textContent = p ? 'Ricevuta ' + st.receiptNo + ' salvata.' : 'Ricevuta ' + st.receiptNo + ' pronta, PDF non salvato.'; msg2.style.color = '';
-  };
   f.onsubmit = ev => {
     ev.preventDefault();
     const o = read(); const msg = dlg.querySelector('#bmsg');
@@ -1133,7 +1158,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.sel && 
   { const td = Number(S.settings.taxDay); if (td >= 1 && td <= 31) { const x = S.settings.links[2]; if (x && !x.rem.on && !x.rem.date) { const t = todayStr(), Y = +t.slice(0, 4), M = +t.slice(5, 7); let d = Y + '-' + p2(M) + '-' + p2(Math.min(td, new Date(Y, M, 0).getDate())); if ((S.settings.notifOff || {})['tax:' + t.slice(0, 7)]) { const m2 = M === 12 ? 1 : M + 1, y2 = M === 12 ? Y + 1 : Y; d = y2 + '-' + p2(m2) + '-' + p2(Math.min(td, new Date(y2, m2, 0).getDate())); } x.rem = { on: true, date: d, time: '09:00', repeat: 'month' }; } S.settings.taxDay = ''; } }
   S.bookings.forEach(b => { if (b.source === 'whatsapp') b.source = 'direct'; });
   S.units.forEach(u => { ensureCals(u); if (!Array.isArray(u.listino)) { u.listino = seasonsOf(u).map(s => ({ id: uid(), da: s[0], a: s[1], price: s[2], extra: '' })); u.seasons = ''; } if (u.incl == null) u.incl = 2; if (u.extra == null) u.extra = 0; });
-  S.quotes = S.quotes || []; S.expenses = S.expenses || []; S.bkAdj = S.bkAdj || []; S.del = S.del || []; S.sync = S.sync || {};
+  S.quotes = S.quotes || []; S.expenses = S.expenses || []; S.bkAdj = S.bkAdj || []; S.receipts = S.receipts || []; S.del = S.del || []; S.sync = S.sync || {};
+  S.bookings.forEach(b => { if (b.receiptNo && !S.receipts.some(r => r.no === b.receiptNo)) S.receipts.push({ id: 'rc-' + b.id, no: b.receiptNo, date: b.receiptDate || todayStr(), bookingId: b.id, guest: b.guest || '', unitId: b.unitId, in: b.in, out: b.out, amount: legacyPaid(b), note: 'Pagamento soggiorno' }); });
   S.bookings.forEach(b => { if (b.source === 'ical' && b.uid && b.id !== SyncCore.icalId(b.unitId, b.uid)) b.id = SyncCore.icalId(b.unitId, b.uid); }); // stesso id su ogni PC
   UI.snap = SyncCore.stamp(S, null);
   if (!loaded) save();
