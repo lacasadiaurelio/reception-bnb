@@ -1,7 +1,7 @@
 'use strict';
 /* Logica di sincronizzazione tra più dispositivi: orari di modifica, cancellazioni e unione dei dati. Nessun accesso alla rete. */
 (function (root) {
-  const COLL = ['units', 'bookings', 'quotes', 'expenses', 'bkAdj', 'receipts'];
+  const COLL = ['units', 'bookings', 'quotes', 'expenses', 'bkAdj', 'receipts', 'messages'];
   const LOCAL_ONLY_SETTINGS = ['backupDir', 'sync', 'lan', 'contract']; // dipende dal singolo PC
   const TOMB_DAYS = 120;
 

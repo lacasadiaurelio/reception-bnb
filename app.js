@@ -31,7 +31,7 @@ function defaultState() {
   const units = [];
   for (let i = 1; i <= 1; i++) units.push({ id: 'u' + i, name: 'Alloggio ' + i, tipo: 'Appartamento', active: true, cin: '', cir: '', feedUrl: '', price: 0, incl: 2, extra: 0, listino: [], seasons: '', matr: '', sing: '', description: '', videos: '', photos: [] });
   return {
-    v: 1, units, bookings: [], quotes: [], expenses: [], bkAdj: [], receipts: [], del: [], sync: {},
+    v: 1, units, bookings: [], quotes: [], expenses: [], bkAdj: [], receipts: [], messages: [], del: [], sync: {},
     settings: {
       backupDir: '', depositPct: 30,
       brand: { name: '', phone: '', email: '', address: '', site: '', logo: '' },
@@ -194,6 +194,7 @@ function kpiOggi() {
 /* ---------- viste ---------- */
 const NAVI = (d) => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
 const NAV_ICON = {
+  messaggi: NAVI('<path d="M21 11.5a8.4 8.4 0 0 1-12.2 7.5L3 21l2-5.5A8.5 8.5 0 1 1 21 11.5z"/>'),
   ricevute: NAVI('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'),
   oggi: NAVI('<rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5" rx="1.5"/><rect x="13.5" y="11.5" width="7.5" height="9.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/>'),
   calendario: NAVI('<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
@@ -203,13 +204,13 @@ const NAV_ICON = {
   conti: NAVI('<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><path d="M4 7.5V17a2 2 0 0 0 2 2h12.5a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18.5 8H6.5A2.5 2.5 0 0 1 4 7.5z"/><circle cx="16" cy="13.5" r="1.1"/>'),
   appartamenti: NAVI('<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/>')
 };
-const NAV = [['oggi', 'Riepilogo'], ['calendario', 'Calendario'], ['prenotazioni', 'Prenotazioni'], ['preventivi', 'Preventivi'], ['contratti', 'Contratti'], ['ricevute', 'Ricevute'], ['conti', 'Contabilità'], ['appartamenti', 'Alloggi'], ['impostazioni', 'Impostazioni']];
+const NAV = [['oggi', 'Riepilogo'], ['calendario', 'Calendario'], ['prenotazioni', 'Prenotazioni'], ['preventivi', 'Preventivi'], ['contratti', 'Contratti'], ['ricevute', 'Ricevute'], ['messaggi', 'Messaggi'], ['conti', 'Contabilità'], ['appartamenti', 'Alloggi'], ['impostazioni', 'Impostazioni']];
 function render() {
   document.getElementById('side').innerHTML = '<div class="brand"><img src="logo.svg" alt=""><h1>Reception<br><span>Gestionale alloggi</span></h1></div>' +
     NAV.map(([k, l]) => `<a class="${UI.view === k ? 'on' : ''}" data-nav="${k}">${NAV_ICON[k] || ''}<span>${l}</span></a>`).join('') +
     (['available', 'progress', 'ready'].includes(UPD.s) ? (UPD.s === 'available' ? `<a class="updbtn" data-upd="download" title="${esc(UPD.notes || '')}">⬆ Nuova versione ${esc(UPD.v)}<small>Clicca per aggiornare</small></a>` : UPD.s === 'progress' ? `<a class="updbtn busy">⬇ Scaricamento… ${UPD.pct}%</a>` : `<a class="updbtn ready" data-upd="install">⟳ Riavvia e installa<small>Aggiornamento ${esc(UPD.v)} pronto</small></a>`) : '') +
     `${S.settings.backupDir ? `<div class="foot" id="savemsg">${esc(lastSaveMsg)}</div>` : '<a class="bkbtn" data-act="gobackup" title="I dati sono solo su questo PC: scegli una cartella per le copie di sicurezza"><i class="dot am"></i><span>Attiva il backup<small>Dati solo su questo PC</small></span></a>'}${typeof APPVER === 'string' && APPVER ? `<div class="ver">v${esc(APPVER)}${typeof syTag === 'function' ? syTag() : ''}</div>` : ''}`;
-  const v = { oggi: vOggi, calendario: vCalendario, prenotazioni: vPrenotazioni, preventivi: vPreventivi, contratti: (t, v) => vContratti(t, v), ricevute: vRicevute, conti: vConti, appartamenti: vAppartamenti, impostazioni: vImpostazioni }[UI.view];
+  const v = { oggi: vOggi, calendario: vCalendario, prenotazioni: vPrenotazioni, preventivi: vPreventivi, contratti: (t, v) => vContratti(t, v), ricevute: vRicevute, messaggi: vMessaggi, conti: vConti, appartamenti: vAppartamenti, impostazioni: vImpostazioni }[UI.view];
   const top = document.getElementById('top'), view = document.getElementById('view');
   top.innerHTML = ''; v(top, view); moveActions(top); drawNotif(); enhanceCards();
 }
@@ -618,6 +619,50 @@ document.addEventListener('click', async e => {
   if (k === 'pdf') { const p = await rcPdf(r); toast(p ? 'PDF salvato' : 'PDF non salvato'); }
   if (k === 'del' && confirm('Eliminare la ricevuta n. ' + r.no + '? Il numero non verrà riassegnato in automatico se ne esistono di successive.')) { S.receipts = S.receipts.filter(x => x.id !== r.id); save(); render(); }
 });
+function vMessaggi(top, view) {
+  top.innerHTML = '<h2>Messaggi</h2><button class="pri" data-ms="new">+ Crea messaggio</button>';
+  const L = S.messages.slice().sort((a, b) => (b.at || '').localeCompare(a.at || '')), ch = c => (CHANNELS.find(x => x[0] === c) || [c, c])[1];
+  view.innerHTML = `<div class="card"><h3>Messaggi inviati</h3><table><tr><th>Data</th><th>Ospite</th><th>Messaggio</th><th>Canale</th><th></th></tr>${L.map(m => `<tr><td>${itDate((m.at || '').slice(0, 10))}</td><td>${esc(m.guest || '—')}</td><td>${esc(m.name || '')}</td><td>${esc(ch(m.ch))}</td><td><button class="sm" data-ms="again" data-m="${m.id}">Rivedi</button> <button class="sm dng" data-ms="del" data-m="${m.id}">Elimina</button></td></tr>`).join('') || '<tr><td colspan="5" class="mut">Nessun messaggio inviato. Usa "+ Crea messaggio", scegli la prenotazione e il testo. I testi si preparano in Impostazioni › Messaggi.</td></tr>'}</table></div>`;
+}
+function openMessage(bid, tplk, text) {
+  const dlg = document.getElementById('dlg'), keys = tplKeys();
+  const L = S.bookings.filter(b => b.source !== 'block' && b.status !== 'cancelled').sort((a, b) => (b.in || '').localeCompare(a.in || ''));
+  if (!L.length) return toast('Non ci sono prenotazioni a cui scrivere.');
+  if (!keys.length) return toast('Prepara prima un messaggio in Impostazioni › Messaggi.');
+  const cur = L.find(b => b.id === bid) || L[0], lbl = b => `${b.guest || 'Ospite'} · ${(unitOf(b.unitId) || {}).name || ''} · ${itDate(b.in)} → ${itDate(b.out)}`;
+  dlg.innerHTML = `<form method="dialog" id="mf"><div class="h">Crea messaggio</div><div class="b">
+  <div class="grid g2"><label class="f"><span>Prenotazione</span><select name="b" style="width:100%">${L.map(b => `<option value="${b.id}" ${b.id === cur.id ? 'selected' : ''}>${esc(lbl(b))}</option>`).join('')}</select></label>
+  <label class="f"><span>Messaggio</span><select name="t" style="width:100%">${keys.map(([k]) => `<option value="${k}" ${k === tplk ? 'selected' : ''}>${esc(tplName(k))}</option>`).join('')}</select></label></div>
+  <label class="f"><span>Testo (puoi modificarlo prima di inviarlo)</span><textarea name="x" rows="10" style="width:100%"></textarea></label>
+  <div class="row" style="gap:6px">${CHANNELS.map(([c, l, i]) => `<button type="button" class="sm chb ${c}" data-ch="${c}" title="Invia con ${l}">${i}<span>${l}</span></button>`).join('')}<button type="button" class="sm" id="mcp">Copia testo</button></div></div>
+  <div class="ft"><button type="button" id="mcan">Chiudi</button></div></form>`;
+  const f = dlg.querySelector('#mf'), bk = () => S.bookings.find(x => x.id === f.elements.b.value) || cur; let dirty = !!text;
+  const gen = () => { if (!dirty) f.elements.x.value = fill(S.settings.tpl[f.elements.t.value] || '', bk()); };
+  if (text) f.elements.x.value = text; else gen();
+  f.elements.x.addEventListener('input', () => { dirty = true; });
+  f.elements.b.onchange = () => { dirty = false; gen(); }; f.elements.t.onchange = () => { dirty = false; gen(); };
+  dlg.querySelector('#mcan').onclick = () => dlg.close();
+  const log = c => { const b = bk(); S.messages.push({ id: 'ms' + uid(), at: new Date().toISOString(), bookingId: b.id, guest: b.guest || '', tpl: f.elements.t.value, name: tplName(f.elements.t.value), ch: c, text: f.elements.x.value }); save(); if (UI.view === 'messaggi') render(); };
+  dlg.querySelectorAll('[data-ch]').forEach(btn => btn.onclick = async () => {
+    const c = btn.dataset.ch, b = bk(), txt = f.elements.x.value;
+    if (c === 'email') {
+      const em = String(b.email || '').trim(); if (!em) { alert('Manca l\'email dell\'ospite: aggiungila nella prenotazione.'); return; }
+      api.openExternal('mailto:' + encodeURIComponent(em) + '?subject=' + encodeURIComponent(fill((S.settings.tplSubj || {})[f.elements.t.value] || tplName(f.elements.t.value), b)) + '&body=' + encodeURIComponent(txt)); return log(c);
+    }
+    if (!b.phone) { alert('Manca il telefono dell\'ospite: aggiungilo nella prenotazione.'); return; }
+    if (c === 'telegram') { try { await navigator.clipboard.writeText(txt); } catch (_) {} api.openExternal('https://t.me/+' + phoneDigits(b.phone)); toast('Testo copiato: incollalo nella chat di Telegram'); return log(c); }
+    api.openExternal(waLink(b.phone, txt)); log(c);
+  });
+  dlg.querySelector('#mcp').onclick = async () => { try { await navigator.clipboard.writeText(f.elements.x.value); } catch (_) {} toast('Testo copiato'); };
+  if (!dlg.open) dlg.showModal();
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-ms]'); if (!t) return; const k = t.dataset.ms;
+  if (k === 'new') return openMessage();
+  const m = S.messages.find(x => x.id === t.dataset.m); if (!m) return;
+  if (k === 'again') return openMessage(m.bookingId, m.tpl, m.text);
+  if (k === 'del' && confirm('Togliere questo messaggio dall\'elenco?')) { S.messages = S.messages.filter(x => x.id !== m.id); save(); render(); }
+});
 function vPreventivi(top, view) {
   top.innerHTML = '<h2>Preventivi</h2><button class="pri" data-qnew>+ Nuovo preventivo</button>';
   const q = UI.quote;
@@ -641,20 +686,6 @@ function vPreventivi(top, view) {
 }
 
 /* ---------- finestra prenotazione ---------- */
-/* Scheda avanzata: Soggiorno / Messaggio / Ricevuta / Contratto */
-function bkTabs(dlg) {
-  const main = dlg.querySelector('.bk-main'), side = dlg.querySelector('.bk-side'), msg = dlg.querySelector('#bmsg');
-  if (!main || !side || !msg) return;
-  [...dlg.querySelectorAll('[data-pane]')].forEach(el => { if (el.closest('.bk-side')) main.appendChild(el); });
-  [...main.children].forEach(el => { if (!el.dataset.pane) el.dataset.pane = 'sog'; });
-  const T = [['sog', 'Soggiorno'], ['msg', 'Messaggio'], ['rcp', 'Ricevuta'], ['ctr', 'Contratto']].filter(([k]) => main.querySelector(`[data-pane="${k}"]`));
-  const bar = document.createElement('div'); bar.className = 'bk-tabs';
-  bar.innerHTML = T.map(([k, l]) => `<button type="button" data-bktab="${k}">${l}</button>`).join('');
-  msg.after(bar);
-  const show = k => { UI.bkTab = k; bar.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.bktab === k)); [...main.children].forEach(el => { el.style.display = el.dataset.pane === k ? '' : 'none'; }); };
-  bar.addEventListener('click', e => { const x = e.target.closest('[data-bktab]'); if (x) show(x.dataset.bktab); });
-  show(T.some(([k]) => k === UI.bkTab) ? UI.bkTab : 'sog');
-}
 function openBooking(id, pre) {
   const isNew = !id;
   const b = id ? S.bookings.find(x => x.id === id) : Object.assign({ id: uid(), unitId: (S.units.find(u => u.active) || S.units[0]).id, in: '', out: '', source: 'direct', status: 'confirmed', guest: '', phone: '', email: '', guests: 2, total: '', deposit: '', depositPaid: false, balancePaid: false, blocked: false, ciDone: false, coDone: false, cleanDone: false, docsDone: false, notes: '' }, pre || {});
@@ -675,7 +706,6 @@ function openBooking(id, pre) {
       <label class="f"><span>Stato</span><select name="status" style="width:100%">${[['confirmed', 'Confermata'], ['option', 'Opzione (blocca le date)'], ['cancelled', 'Annullata (libera le date)']].map(([k, l]) => `<option value="${k}" ${b.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
       <div class="grid g3"><label class="f"><span>Arrivo</span><input type="date" name="in" value="${b.in}" ${ical ? 'readonly' : ''} style="width:100%"></label><label class="f"><span>Partenza</span><input type="date" name="out" value="${b.out}" ${ical ? 'readonly' : ''} style="width:100%"></label><label class="f"><span>N. ospiti</span><input type="number" min="0" name="guests" value="${esc(b.guests)}" style="width:100%"></label></div><div class="nbadge" id="nb"></div></section>
     <section class="bk-sec"><h4>Ospite</h4><div class="grid g3"><label class="f"><span>Nome e cognome</span><input name="guest" value="${esc(b.guest)}" style="width:100%"></label><label class="f"><span>Telefono</span><input name="phone" value="${esc(b.phone)}" style="width:100%"></label><label class="f"><span>Email</span><input name="email" value="${esc(b.email)}" style="width:100%"></label></div></section>
-    ${isNew || b.source === 'block' ? '' : ctrSection(b)}
     <section class="bk-sec"><h4>Pagamenti</h4>
       <div class="grid g3"><label class="f"><span>Totale € <small id="auto" class="mut"></small></span><input type="number" step="0.01" min="0" name="total" value="${esc(b.total)}" style="width:100%"></label>
       ${ical ? '<span></span><span></span>' : `<label class="f"><span>Acconto €</span><input type="number" step="0.01" min="0" name="deposit" value="${esc(b.deposit)}" style="width:100%"></label><label class="f"><span>Tassa di soggiorno € (incassata)</span><input type="number" step="0.01" min="0" name="tax" value="${esc(b.tax)}" style="width:100%"></label>`}</div>
@@ -685,12 +715,8 @@ function openBooking(id, pre) {
       <label class="f" style="margin-top:10px"><span>Note</span><textarea name="notes" rows="3">${esc(b.notes)}</textarea></label></section>
   </div><aside class="bk-side"><div class="sumcard"><div class="mut">Notti</div><div class="big" id="sn">—</div></div>
     <div class="sumcard"><div class="row"><span class="mut sp">Totale</span><b id="st">—</b></div><div class="row"><span class="mut sp">Acconto</span><b id="sd">—</b></div><div class="row"><span class="mut sp">Da incassare</span><b id="ss" style="color:var(--amber)">—</b></div></div>
-    ${isNew ? '' : `<div class="sumcard" data-pane="msg"><div class="mut" style="margin-bottom:6px">Messaggio</div><select id="tplsel" style="width:100%;margin-bottom:8px">${tplKeys().map(([k]) => `<option value="${k}">${esc(tplName(k))}</option>`).join('')}</select><textarea id="wapv" rows="6" style="width:100%;margin-bottom:8px;font-size:12px" title="Puoi modificare il testo prima di inviarlo"></textarea><div class="row" style="gap:6px">${CHANNELS.map(([c, l, i]) => `<button type="button" class="sm chb ${c}" data-ch="${c}" title="Invia con ${l}">${i}<span>${l}</span></button>`).join('')}<button type="button" class="sm" id="cpbtn" title="Copia il testo negli appunti">Copia testo</button></div></div>`}
-    ${isNew || b.source === 'block' ? '' : ctrCard(b)}
-    ${isNew || b.source === 'block' ? '' : (() => { const L = S.receipts.filter(r => r.bookingId === b.id); return `<div class="sumcard" data-pane="rcp"><div class="mut" style="margin-bottom:6px">Ricevute di questa prenotazione</div>${L.length ? L.map(r => `<div class="row" style="margin-bottom:4px"><span class="sp">n. ${esc(r.no)} · ${itDate(r.date)}</span><b>${eur(r.amount)}</b></div>`).join('') : '<div class="mut" style="font-size:12px;margin-bottom:6px">Nessuna ricevuta rilasciata.</div>'}<div class="row"><button type="button" class="sm" data-rc="new" data-b="${esc(b.id)}">Crea ricevuta</button></div><div class="mut" style="font-size:12px;margin-top:6px">Si rilascia su richiesta dell'ospite. Tutte le ricevute sono nel menu Ricevute.</div></div>`; })()}
   </aside></div></div><div class="ft">${isNew || ical ? '' : '<button type="button" class="dng" id="delb" style="margin-right:auto">Elimina</button>'}<button type="button" id="cancelb">Chiudi</button><button type="submit" class="pri" id="saveb" value="ok">Salva</button></div></form>`;
   const f = dlg.querySelector('#bf');
-  if (!isNew && b.source !== 'block') bkTabs(dlg);
   const read = () => { const fd_ = new FormData(f), o = {}; for (const [k, v] of fd_.entries()) o[k] = v; ['depositPaid', 'balancePaid', 'blocked', 'docsDone', 'ciDone', 'coDone', 'cleanDone'].forEach(k => { if (f.elements[k]) o[k] = f.elements[k].checked; }); return o; };
   const upd = () => {
     const o = read(), u = unitOf(o.unitId || b.unitId), set = (id, v) => { const x = document.getElementById(id); if (x) x.textContent = v; };
@@ -716,30 +742,6 @@ function openBooking(id, pre) {
   syncMin(); upd();
   dlg.querySelector('#cancelb').onclick = () => dlg.close();
   const del = dlg.querySelector('#delb'); if (del) del.onclick = () => { if (confirm('Eliminare definitivamente? Per liberare le date conserva lo storico con lo stato "Annullata".')) { S.bookings = S.bookings.filter(x => x.id !== b.id); save(); dlg.close(); render(); } };
-  if (dlg.querySelector('#tplsel')) {
-    const pv = dlg.querySelector('#wapv'); let dirty = false;
-    const sel = dlg.querySelector('#tplsel');
-    const gen = () => fill(S.settings.tpl[sel.value] || '', Object.assign({}, b, read()));
-    const refresh = () => { if (!dirty) pv.value = gen(); };
-    pv.addEventListener('input', () => { dirty = true; });
-    sel.addEventListener('change', () => { dirty = false; refresh(); });
-    f.addEventListener('input', refresh); f.addEventListener('change', refresh); refresh();
-    const txt = () => pv.value;
-    dlg.querySelectorAll('[data-ch]').forEach(btn => btn.onclick = async () => {
-      const c = btn.dataset.ch, cur = Object.assign({}, b, read());
-      if (c === 'email') {
-        const em = String(f.elements.email.value || '').trim(); if (!em) { alert('Inserisci l\'email dell\'ospite.'); return; }
-        const subj = fill((S.settings.tplSubj || {})[sel.value] || tplName(sel.value), cur);
-        api.openExternal('mailto:' + encodeURIComponent(em) + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(txt()));
-        return;
-      }
-      const p = f.elements.phone.value; if (!p) { alert('Inserisci il telefono dell\'ospite.'); return; }
-      if (c === 'telegram') { try { await navigator.clipboard.writeText(txt()); } catch (_) {} api.openExternal('https://t.me/+' + phoneDigits(p)); toast('Testo copiato: incollalo nella chat di Telegram'); return; }
-      api.openExternal(waLink(p, txt()));
-    });
-    dlg.querySelector('#cpbtn').onclick = async () => { await navigator.clipboard.writeText(txt()); toast('Testo copiato'); };
-  }
-  if (!isNew && b.source !== 'block') ctrBind(dlg, b, read);
   f.onsubmit = ev => {
     ev.preventDefault();
     const o = read(); const msg = dlg.querySelector('#bmsg');
@@ -1158,7 +1160,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.sel && 
   { const td = Number(S.settings.taxDay); if (td >= 1 && td <= 31) { const x = S.settings.links[2]; if (x && !x.rem.on && !x.rem.date) { const t = todayStr(), Y = +t.slice(0, 4), M = +t.slice(5, 7); let d = Y + '-' + p2(M) + '-' + p2(Math.min(td, new Date(Y, M, 0).getDate())); if ((S.settings.notifOff || {})['tax:' + t.slice(0, 7)]) { const m2 = M === 12 ? 1 : M + 1, y2 = M === 12 ? Y + 1 : Y; d = y2 + '-' + p2(m2) + '-' + p2(Math.min(td, new Date(y2, m2, 0).getDate())); } x.rem = { on: true, date: d, time: '09:00', repeat: 'month' }; } S.settings.taxDay = ''; } }
   S.bookings.forEach(b => { if (b.source === 'whatsapp') b.source = 'direct'; });
   S.units.forEach(u => { ensureCals(u); if (!Array.isArray(u.listino)) { u.listino = seasonsOf(u).map(s => ({ id: uid(), da: s[0], a: s[1], price: s[2], extra: '' })); u.seasons = ''; } if (u.incl == null) u.incl = 2; if (u.extra == null) u.extra = 0; });
-  S.quotes = S.quotes || []; S.expenses = S.expenses || []; S.bkAdj = S.bkAdj || []; S.receipts = S.receipts || []; S.del = S.del || []; S.sync = S.sync || {};
+  S.quotes = S.quotes || []; S.expenses = S.expenses || []; S.bkAdj = S.bkAdj || []; S.receipts = S.receipts || []; S.messages = S.messages || []; S.del = S.del || []; S.sync = S.sync || {};
   S.bookings.forEach(b => { if (b.receiptNo && !S.receipts.some(r => r.no === b.receiptNo)) S.receipts.push({ id: 'rc-' + b.id, no: b.receiptNo, date: b.receiptDate || todayStr(), bookingId: b.id, guest: b.guest || '', unitId: b.unitId, in: b.in, out: b.out, amount: legacyPaid(b), note: 'Pagamento soggiorno' }); });
   S.bookings.forEach(b => { if (b.source === 'ical' && b.uid && b.id !== SyncCore.icalId(b.unitId, b.uid)) b.id = SyncCore.icalId(b.unitId, b.uid); }); // stesso id su ogni PC
   UI.snap = SyncCore.stamp(S, null);

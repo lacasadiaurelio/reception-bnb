@@ -69,7 +69,7 @@ const ctrFill = (text, v) => String(text || '').replace(/\{(\w+)\}/g, (m, k) => 
 /* ---------- Sezione Contratti (come Alloggi: elenco a sinistra, modello a destra) ---------- */
 function vContratti(top, view) {
   const T = ctrTpls();
-  top.innerHTML = '<h2>Contratti</h2><button data-act="savenow" title="Le modifiche si salvano anche da sole mentre scrivi">Salva</button><button data-ct="importnew" title="Carica un contratto da un file: Word, PDF, ODT, RTF, testo">Importa da file…</button><button class="pri" data-ct="add">+ Nuovo contratto</button>';
+  top.innerHTML = '<h2>Contratti</h2><button data-act="savenow" title="Le modifiche si salvano anche da sole mentre scrivi">Salva</button><button data-ct="importnew" title="Carica un contratto da un file: Word, PDF, ODT, RTF, testo">Importa da file…</button><button data-ct="add">+ Nuovo contratto</button><button class="pri" data-ct="mkdoc" title="Scegli una prenotazione, completa i dati dell ospite e stampa">Contratto per un ospite</button>';
   if (UI.ctpl == null || !T[UI.ctpl]) UI.ctpl = 0;
   const i = UI.ctpl, t = T[i];
   const list = T.map((x, k) => `<a class="alj ${k === i ? 'on' : ''}" data-ct="sel" data-i="${k}"><b>${esc(x.name || 'Senza nome')}</b><span class="albot"><small>${x.text ? (x.text.length > 1000 ? Math.round(x.text.length / 100) / 10 + 'k caratteri' : x.text.length + ' caratteri') : 'Testo vuoto'}</small></span></a>`).join('');
@@ -95,6 +95,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-ct]'); if (!b) return; e.preventDefault();
   const k = b.dataset.ct, T = ctrTpls(), t = T[UI.ctpl || 0];
   if (k === 'add') { T.push({ id: 't' + uid(), name: 'Contratto ' + (T.length + 1), text: '' }); UI.ctpl = T.length - 1; save(); render(); }
+  else if (k === 'mkdoc') ctrOpen();
   else if (k === 'importnew') {
     const r = await api.importDoc(); if (!r) return;
     if (r.error) { alert('Non riesco a leggere il file: ' + r.error); return; }
@@ -190,4 +191,19 @@ function ctrBind(dlg, b, read) {
       const r = await api.printHtml(h); msg(r && r.ok ? 'Contratto inviato alla stampante.' : (r && r.reason && r.reason !== 'cancelled' && r.reason !== 'Print job canceled' ? 'Stampa non riuscita: ' + r.reason : 'Stampa annullata.'));
     }
   }));
+}
+
+/* Contratto per un ospite: si sceglie la prenotazione dall'elenco, si completano i dati e si stampa */
+function ctrOpen(bid) {
+  const dlg = document.getElementById('dlg');
+  const L = S.bookings.filter(b => b.source !== 'block' && b.status !== 'cancelled').sort((a, b) => (b.in || '').localeCompare(a.in || ''));
+  if (!L.length) return toast('Non ci sono prenotazioni per cui preparare un contratto.');
+  const b = L.find(x => x.id === bid) || L[0], lbl = x => `${x.guest || 'Ospite'} · ${(unitOf(x.unitId) || {}).name || ''} · ${itDate(x.in)} → ${itDate(x.out)}`;
+  dlg.innerHTML = `<form method="dialog"><div class="h">Contratto per un ospite</div><div class="b">
+  <label class="f"><span>Prenotazione</span><select id="ctrbk" style="width:100%">${L.map(x => `<option value="${x.id}" ${x.id === b.id ? 'selected' : ''}>${esc(lbl(x))}</option>`).join('')}</select></label>
+  ${ctrSection(b)}${ctrCard(b)}</div><div class="ft"><button type="button" id="ctrclose">Chiudi</button></div></form>`;
+  dlg.querySelector('#ctrbk').onchange = e => ctrOpen(e.target.value);
+  dlg.querySelector('#ctrclose').onclick = () => dlg.close();
+  ctrBind(dlg, b, () => ({}));
+  if (!dlg.open) dlg.showModal();
 }
