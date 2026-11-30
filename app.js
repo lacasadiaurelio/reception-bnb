@@ -399,8 +399,13 @@ function vPrenotazioni(top, view) {
 function monthBookings(ym) { return S.bookings.filter(b => active(b) && (b.source === 'direct' || b.source === 'whatsapp') && b.in.slice(0, 7) === ym); }
 
 /* --- appartamenti / impostazioni: campi legati con data-path --- */
-const TPL_KEYS = [['conferma', 'Conferma prenotazione'], ['completa', 'Conferma completa'], ['indicazioni', 'Indicazioni di arrivo'], ['saldo', 'Promemoria saldo'], ['saluto', 'Saluto finale']];
-const tplName = k => String(((S.settings.tplNames || {})[k]) || '').trim() || (TPL_KEYS.find(x => x[0] === k) || [0, k])[1];
+const BUILTIN_TPL = [['conferma', 'Conferma prenotazione'], ['completa', 'Conferma completa'], ['indicazioni', 'Indicazioni di arrivo'], ['saldo', 'Promemoria saldo'], ['saluto', 'Saluto finale']];
+/* elenco dei messaggi: quelli di base più quelli creati da te; si possono anche eliminare */
+function tplKeys() {
+  const st = S.settings; if (!Array.isArray(st.tplOrder)) st.tplOrder = BUILTIN_TPL.map(x => x[0]);
+  return st.tplOrder.filter(k => k in (st.tpl || {})).map(k => [k, (BUILTIN_TPL.find(x => x[0] === k) || [0, 'Nuovo messaggio'])[1]]);
+}
+const tplName = k => String(((S.settings.tplNames || {})[k]) || '').trim() || (BUILTIN_TPL.find(x => x[0] === k) || [0, 'Nuovo messaggio'])[1];
 function defaultLinks() { return [{ name: 'Alloggiati Web', url: 'https://alloggiatiweb.poliziadistato.it/PortaleAlloggiati/' }, { name: 'Portale delle Questure', url: 'https://questure.poliziadistato.it/' }, { name: 'Tassa di soggiorno', url: '' }]; }
 function linkUrl(u) { u = String(u || '').trim(); if (!u) return ''; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; return /^https?:\/\/[^\s]+\.[^\s]+/i.test(u) ? u : ''; }
 function getPath(o, p) { return p.split('.').reduce((x, k) => x == null ? x : x[k], o); }
@@ -449,14 +454,14 @@ function vImpostazioni(top, view) {
     ${area('settings.inclusi', 'Servizi inclusi (testo nei preventivi)', 3)}${area('settings.condizioni', 'Condizioni / regole (testo nei preventivi)', 4, 'Es. cauzione, tassa di soggiorno, orari di arrivo e partenza, politica di cancellazione…')}${area('settings.videos', 'Link video generali (una per riga: titolo|https://…)', 3, 'Canale YouTube|https://…')}</div>`;
   const lks = `<div class="card"><h3>Collegamenti utili</h3><p class="mut" style="margin-top:0">Compaiono come pulsanti nel Riepilogo. Scrivi il nome e l'indirizzo del sito. Per la tassa di soggiorno usa il portale del tuo Comune, che cambia da paese a paese. Lascia vuoto l'indirizzo per nascondere un pulsante.</p>${[0, 1, 2].map(i => `<div class="grid g2" style="margin-bottom:6px">${inp('settings.links.' + i + '.name', 'Nome del pulsante')}${inp('settings.links.' + i + '.url', 'Indirizzo del sito', 'text', 'placeholder="https://…"')}</div>`).join('')}<div class="grid g3" style="margin-top:6px">${inp('settings.taxDay', 'Giorno del mese per il versamento della tassa di soggiorno', 'number', 'min="1" max="31" placeholder="es. 16"')}</div><p class="mut" style="margin:4px 0 10px">Dal giorno indicato, ogni mese, il pulsante della tassa si evidenzia nel Riepilogo e compare una notifica, finché non la elimini o premi "Segna come fatto". Lascia vuoto per non avere promemoria.</p><div class="row"><button data-act="resetlinks">Ripristina i collegamenti iniziali</button></div></div>`;
   const WTOK = [['nome', 'Nome (solo il primo)'], ['nomecompleto', 'Nome e cognome'], ['alloggio', 'Nome alloggio'], ['arrivo', 'Arrivo 29/08/2026'], ['arrivo_lungo', 'Arrivo 29 agosto 2026'], ['partenza', 'Partenza 31/08/2026'], ['partenza_lunga', 'Partenza 31 agosto 2026'], ['notti', 'Numero notti'], ['ospiti', 'Numero ospiti'], ['totale', 'Totale'], ['acconto', 'Acconto'], ['saldo', 'Saldo'], ['orario_checkin', 'Orario check-in'], ['orario_checkout', 'Orario check-out'], ['dotazioni', 'Elenco dotazioni e regole'], ['contatti', 'Contatti'], ['attivita', 'Nome attività']];
-  const msg = `<div class="card"><h3>Messaggi WhatsApp</h3><p class="mut" style="margin:0 0 10px">Testi pronti da inviare agli ospiti. Nel testo usa i <b>segnaposto</b> tra graffe (si riempiono dalla prenotazione): clicca un pulsante per inserirlo dove si trova il cursore. Vanno bene anche le emoji (✅ ❌ 🏖️).</p>
+  const msg = `<div class="card"><h3>Messaggi WhatsApp</h3><div class="row" style="margin-bottom:10px"><button class="pri sm" type="button" data-wa="add">+ Nuovo messaggio</button></div><p class="mut" style="margin:0 0 10px">Testi pronti da inviare agli ospiti. Nel testo usa i <b>segnaposto</b> tra graffe (si riempiono dalla prenotazione): clicca un pulsante per inserirlo dove si trova il cursore. Vanno bene anche le emoji (✅ ❌ 🏖️).</p>
       <div class="grid g2">${inp('settings.checkin', 'Orario di check-in', 'text', 'placeholder="es. dopo le 15:00"')}${inp('settings.checkout', 'Orario di check-out', 'text', 'placeholder="es. entro le 10:00"')}</div>
       ${area('settings.dotazioni', 'Dotazioni e regole ({dotazioni})', 5, '✅ Biancheria\n❌ Vietato fumare')}
       ${area('settings.contattiExtra', 'Altri contatti da aggiungere a {contatti} (Maps, social…)', 3, 'Instagram: …')}
       <p class="mut" style="margin:6px 0 0;font-size:12px">{contatti} usa anche telefono, email, sito e indirizzo di "Dati dell'attività".</p></div>` +
-    TPL_KEYS.map(([k, l]) => `<div class="card" data-wk="${k}"><h3>${esc(tplName(k))}</h3><label class="f"><span>Titolo del messaggio</span><input type="text" data-path="settings.tplNames.${k}" value="${esc((S.settings.tplNames || {})[k] || '')}" placeholder="${esc(l)}" style="width:100%"></label><label class="f"><span>Testo</span><textarea rows="${k === 'completa' ? 16 : 7}" data-path="settings.tpl.${k}" style="width:100%">${esc(getPath(S, 'settings.tpl.' + k))}</textarea></label>
+    tplKeys().map(([k, l]) => `<div class="card" data-wk="${k}"><h3>${esc(tplName(k))}</h3><label class="f"><span>Titolo del messaggio</span><input type="text" data-path="settings.tplNames.${k}" value="${esc((S.settings.tplNames || {})[k] || '')}" placeholder="${esc(l)}" style="width:100%"></label><label class="f"><span>Testo</span><textarea rows="${k === 'completa' ? 16 : 7}" data-path="settings.tpl.${k}" style="width:100%">${esc(getPath(S, 'settings.tpl.' + k))}</textarea></label>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${WTOK.map(([t, d]) => `<button type="button" class="sm" data-wa="tok" data-k="${t}" title="${esc(d)}">{${t}}</button>`).join('')}</div>
-      <div class="row"><button type="button" class="sm" data-wa="prev">Mostra un esempio</button><button type="button" class="sm" data-wa="reset" title="Rimette il testo di esempio del programma">Ripristina il testo di esempio</button></div>
+      <div class="row"><button type="button" class="sm" data-wa="prev">Mostra un esempio</button>${DEFAULT_TPL[k] ? '<button type="button" class="sm" data-wa="reset" title="Rimette il testo di esempio del programma">Ripristina il testo di esempio</button>' : ''}<button type="button" class="sm dng" data-wa="del">Elimina questo messaggio</button></div>
       <div class="mut" data-wa-pv style="white-space:pre-wrap;margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:10px" hidden></div></div>`).join('');
   const syn = syncCard() + syProt();
   const SEC = [['att', 'Dati dell\'attività', 'Nome, contatti, logo', att], ['msg', 'Messaggi WhatsApp', 'Testi pronti per gli ospiti', msg], ['prev', 'Preventivi e prenotazioni', 'Acconto, servizi, condizioni', prev], ['lnk', 'Collegamenti', 'Alloggiati, Questura, tassa di soggiorno', lks], ['bkp', 'Backup dei dati', s.backupDir ? 'Attivo' : 'Non ancora attivo', bkp], ['syn', 'Sincronizzazione', syCfg() ? (SYNC.st === 'err' ? 'Attiva · non sincronizzato' : 'Attiva · collegata a Google') : 'Più PC · facoltativa', syn], ['upd', 'Aggiornamenti', 'Versione ' + APPVER, upd]];
@@ -598,7 +603,7 @@ function openBooking(id, pre) {
       <label class="f" style="margin-top:10px"><span>Note</span><textarea name="notes" rows="3">${esc(b.notes)}</textarea></label></section>
   </div><aside class="bk-side"><div class="sumcard"><div class="mut">Notti</div><div class="big" id="sn">—</div></div>
     <div class="sumcard"><div class="row"><span class="mut sp">Totale</span><b id="st">—</b></div><div class="row"><span class="mut sp">Acconto</span><b id="sd">—</b></div><div class="row"><span class="mut sp">Da incassare</span><b id="ss" style="color:var(--amber)">—</b></div></div>
-    ${isNew ? '' : `<div class="sumcard"><div class="mut" style="margin-bottom:6px">Messaggio WhatsApp</div><select id="tplsel" style="width:100%;margin-bottom:8px">${TPL_KEYS.map(([k]) => `<option value="${k}">${esc(tplName(k))}</option>`).join('')}</select><textarea id="wapv" rows="6" style="width:100%;margin-bottom:8px;font-size:12px" title="Puoi modificare il testo prima di inviarlo"></textarea><div class="row"><button type="button" class="wa sm" id="wabtn">Apri WhatsApp</button><button type="button" class="sm" id="cpbtn">Copia testo</button></div></div>`}
+    ${isNew ? '' : `<div class="sumcard"><div class="mut" style="margin-bottom:6px">Messaggio WhatsApp</div><select id="tplsel" style="width:100%;margin-bottom:8px">${tplKeys().map(([k]) => `<option value="${k}">${esc(tplName(k))}</option>`).join('')}</select><textarea id="wapv" rows="6" style="width:100%;margin-bottom:8px;font-size:12px" title="Puoi modificare il testo prima di inviarlo"></textarea><div class="row"><button type="button" class="wa sm" id="wabtn">Apri WhatsApp</button><button type="button" class="sm" id="cpbtn">Copia testo</button></div></div>`}
     ${isNew || b.source === 'block' ? '' : ctrCard(b)}
     ${isNew || ical || b.source === 'block' || b.source === 'booking' ? '' : `<div class="sumcard"><div class="mut" style="margin-bottom:6px">Ricevuta${b.receiptNo ? ' n. ' + esc(b.receiptNo) : ''}</div><div class="row"><button type="button" class="sm" id="rcpbtn">Crea ricevuta (PDF)</button></div><div class="mut" id="rcpmsg" style="font-size:12px;margin-top:6px">Si crea dai pagamenti segnati come ricevuti.</div></div>`}
   </aside></div></div><div class="ft">${isNew || ical ? '' : '<button type="button" class="dng" id="delb" style="margin-right:auto">Elimina</button>'}<button type="button" id="cancelb">Chiudi</button><button type="submit" class="pri" id="saveb" value="ok">Salva</button></div></form>`;
@@ -732,7 +737,7 @@ document.addEventListener('click', async e => {
 
 document.addEventListener('input', e => {
   const el = e.target;
-  if (el.dataset && /^settings\.tplNames\./.test(el.dataset.path || '')) { const h = el.closest('.card') && el.closest('.card').querySelector(':scope > h3'); if (h) h.textContent = el.value.trim() || (TPL_KEYS.find(x => x[0] === el.dataset.path.split('.').pop()) || [0, ''])[1]; }
+  if (el.dataset && /^settings\.tplNames\./.test(el.dataset.path || '')) { const h = el.closest('.card') && el.closest('.card').querySelector(':scope > h3'); if (h) h.textContent = el.value.trim() || tplName(el.dataset.path.split('.').pop()); }
   if (!el.dataset || !el.dataset.path || el.tagName === 'SELECT' || ['checkbox', 'date', 'radio'].includes(el.type) || /\.listino\./.test(el.dataset.path)) return;
   let v = el.value; if (el.type === 'number') v = v === '' ? '' : Number(v);
   setPath(S, el.dataset.path, v); save();
@@ -1050,7 +1055,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.sel && 
     if (confirm('Sono stati trovati dati di una versione precedente di questo programma (prenotazioni e impostazioni).\n\nOK = importali\nAnnulla = parti da zero')) loaded = await api.legacyImport();
   }
   S = loaded && loaded.units ? loaded : defaultState();
-  S.settings = Object.assign(defaultState().settings, S.settings); S.settings.tpl = Object.assign({}, DEFAULT_TPL, S.settings.tpl); if (!S.settings.tplNames || typeof S.settings.tplNames !== 'object') S.settings.tplNames = {};
+  S.settings = Object.assign(defaultState().settings, S.settings); if (!Array.isArray(S.settings.tplOrder)) S.settings.tpl = Object.assign({}, DEFAULT_TPL, S.settings.tpl); if (!S.settings.tplNames || typeof S.settings.tplNames !== 'object') S.settings.tplNames = {};
   S.settings.brand = Object.assign(defaultState().settings.brand, S.settings.brand);
   if (!Array.isArray(S.settings.links) || S.settings.links.length < 3) { const dl = defaultLinks(), cur = Array.isArray(S.settings.links) ? S.settings.links : []; S.settings.links = dl.map((x, i) => cur[i] || x); }
   S.bookings.forEach(b => { if (b.source === 'whatsapp') b.source = 'direct'; });
@@ -1072,8 +1077,10 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.sel && 
 
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-wa]'); if (!b) return; e.preventDefault();
+  if (b.dataset.wa === 'add') { const k = 'm' + uid(); tplKeys(); S.settings.tpl[k] = ''; S.settings.tplOrder.push(k); S.settings.tplNames[k] = 'Nuovo messaggio'; save(); render(); toast('Messaggio aggiunto in fondo: scrivi titolo e testo'); setTimeout(() => { const c = document.querySelector('[data-wk="' + k + '"]'); if (c) { c.scrollIntoView({ block: 'center' }); const t = c.querySelector('textarea'); if (t) t.focus(); } }, 50); return; }
   const card = b.closest('[data-wk]'), k = card && card.dataset.wk, ta = card && card.querySelector('textarea');
   if (!ta) return;
+  if (b.dataset.wa === 'del') { if (!confirm('Elimino il messaggio «' + tplName(k) + '»?')) return; tplKeys(); delete S.settings.tpl[k]; delete S.settings.tplNames[k]; S.settings.tplOrder = S.settings.tplOrder.filter(x => x !== k); save(); render(); toast('Messaggio eliminato'); return; }
   if (b.dataset.wa === 'tok') { const a = ta.selectionStart, z = ta.selectionEnd, ins = '{' + b.dataset.k + '}'; ta.value = ta.value.slice(0, a) + ins + ta.value.slice(z); ta.selectionStart = ta.selectionEnd = a + ins.length; ta.focus(); ta.dispatchEvent(new Event('input', { bubbles: true })); }
   else if (b.dataset.wa === 'prev') {
     const pv = card.querySelector('[data-wa-pv]'), u = S.units.find(x => x.active) || S.units[0] || {};
