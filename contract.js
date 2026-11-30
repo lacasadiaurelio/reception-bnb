@@ -141,7 +141,17 @@ function ctrCard(b) {
 function ctrHtml(txt, preview) {
   const lines = String(txt || '').replace(/\r/g, '').split('\n');
   let first = true;
-  const body = lines.map(l => {
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].trim().match(/^((?:IL|LA)\s+[A-ZÀ-Ü]+)\s+((?:IL|LA)\s+[A-ZÀ-Ü]+)$/);
+    if (m) { // firme: ogni ruolo sopra la sua riga
+      let k = i + 1; while (k < lines.length && /^[X_\s]*$/.test(lines[k]) && k < i + 4) { if (/_{3,}/.test(lines[k])) { k++; break; } k++; }
+      out.push('<div class="sg"><div><b>' + esc(m[1]) + '</b><u></u></div><div><b>' + esc(m[2]) + '</b><u></u></div></div>'); i = k - 1; continue;
+    }
+    out.push(lines[i]);
+  }
+  const body = out.map(l => {
+    if (/^<div class="sg">/.test(l)) return l;
     const t = l.trim();
     if (!t) return '<div class="sp"></div>';
     if (/^[X_\s]{6,}$/.test(t) || /_{8,}\s{3,}_{8,}/.test(t)) return '<p class="sig">' + esc(l).replace(/ /g, '&nbsp;') + '</p>';
@@ -151,7 +161,7 @@ function ctrHtml(txt, preview) {
   }).join('');
   const css = '@page{size:A4}*{box-sizing:border-box}body{font:11pt/1.45 "Times New Roman",Georgia,serif;color:#000;margin:0}' +
     'h1{font-size:15pt;text-align:center;margin:0 0 12pt}h2{font-size:11.5pt;text-align:center;margin:10pt 0 4pt;break-after:avoid}' +
-    'p{margin:0 0 5pt;text-align:justify;orphans:3;widows:3}.sp{height:5pt}.sig{margin-top:26pt;white-space:nowrap;break-inside:avoid;text-align:left}' +
+    'p{margin:0 0 5pt;text-align:justify;orphans:3;widows:3}.sp{height:5pt}.sg{display:flex;gap:40pt;margin-top:14pt;break-inside:avoid}.sg>div{flex:1;text-align:center}.sg b{display:block;font-size:10.5pt}.sg u{display:block;height:46pt;border-bottom:1px solid #000;text-decoration:none}.sig{margin-top:26pt;white-space:nowrap;break-inside:avoid;text-align:left}' +
     (preview ? 'html{background:#d8dce3}body{max-width:210mm;margin:12px auto;padding:18mm 20mm;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25)}' : '');
   return '<html><head><meta charset="utf-8"><style>' + css + '</style></head><body>' + body + '</body></html>';
 }
