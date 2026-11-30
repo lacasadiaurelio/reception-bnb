@@ -228,3 +228,4 @@ table.cal td.selstart{outline:2px solid #f59e0b;outline-offset:-2px;background:r
 #side a.bkbtn{margin-top:auto}#side a.updbtn+a.bkbtn{margin-top:0}
 /* Calendario: nome dell'alloggio ben visibile */
 .mcard>h3{font-size:20px;font-weight:700;letter-spacing:.01em;text-transform:none;color:var(--ink);padding-left:12px;margin-bottom:14px;border-left:4px solid var(--acc);line-height:1.15}
+#side a.updbtn+.foot{margin-top:0}
