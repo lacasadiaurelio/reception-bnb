@@ -208,10 +208,16 @@ const NAV_ICON = {
   conti: NAVI('<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><path d="M4 7.5V17a2 2 0 0 0 2 2h12.5a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18.5 8H6.5A2.5 2.5 0 0 1 4 7.5z"/><circle cx="16" cy="13.5" r="1.1"/>'),
   appartamenti: NAVI('<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/>')
 };
-const NAV = [['oggi', 'Riepilogo'], ['calendario', 'Calendario'], ['prenotazioni', 'Prenotazioni'], ['contratti', 'Contratti'], ['ricevute', 'Ricevute'], ['messaggi', 'Messaggi'], ['conti', 'Contabilità'], ['appartamenti', 'Alloggi'], ['impostazioni', 'Impostazioni']];
+const NAV_ALL = [['oggi', 'Riepilogo'], ['calendario', 'Calendario'], ['prenotazioni', 'Prenotazioni'], ['contratti', 'Contratti'], ['ricevute', 'Ricevute'], ['messaggi', 'Messaggi'], ['conti', 'Contabilità'], ['appartamenti', 'Alloggi'], ['impostazioni', 'Impostazioni']];
+function navList() {
+  const ord = (S && S.settings && Array.isArray(S.settings.navOrder)) ? S.settings.navOrder : [];
+  const out = ord.map(k => NAV_ALL.find(x => x[0] === k)).filter(Boolean);
+  NAV_ALL.forEach(x => { if (!out.includes(x)) out.push(x); });
+  return out;
+}
 function render() {
   document.getElementById('side').innerHTML = '<div class="brand"><img src="logo.svg" alt=""><h1>Reception<br><span>Gestionale alloggi</span></h1></div>' +
-    NAV.map(([k, l]) => `<a class="${UI.view === k ? 'on' : ''}" data-nav="${k}">${NAV_ICON[k] || ''}<span>${l}</span></a>`).join('') +
+    navList().map(([k, l]) => `<a class="${UI.view === k ? 'on' : ''}" data-nav="${k}">${NAV_ICON[k] || ''}<span>${l}</span></a>`).join('') +
     (['available', 'progress', 'ready'].includes(UPD.s) ? (UPD.s === 'available' ? `<a class="updbtn" data-upd="download" title="${esc(UPD.notes || '')}">⬆ Nuova versione ${esc(UPD.v)}<small>Clicca per aggiornare</small></a>` : UPD.s === 'progress' ? `<a class="updbtn busy">⬇ Scaricamento… ${UPD.pct}%</a>` : `<a class="updbtn ready" data-upd="install">⟳ Riavvia e installa<small>Aggiornamento ${esc(UPD.v)} pronto</small></a>`) : '') +
     `${S.settings.backupDir ? `<div class="foot" id="savemsg">${esc(lastSaveMsg)}</div>` : '<a class="bkbtn" data-act="gobackup" title="I dati sono solo su questo PC: scegli una cartella per le copie di sicurezza"><i class="dot am"></i><span>Attiva il backup<small>Dati solo su questo PC</small></span></a>'}${typeof APPVER === 'string' && APPVER ? `<div class="ver">v${esc(APPVER)}${typeof syTag === 'function' ? syTag() : ''}</div>` : ''}`;
   const v = { oggi: vOggi, calendario: vCalendario, prenotazioni: vPrenotazioni, contratti: (t, v) => vContratti(t, v), ricevute: vRicevute, messaggi: vMessaggi, conti: vConti, appartamenti: vAppartamenti, impostazioni: vImpostazioni }[UI.view];
@@ -513,8 +519,11 @@ function vImpostazioni(top, view) {
     <div class="card"><h3>Causali</h3><p class="mut" style="margin-top:0">Le voci tra cui scegli quando crei una ricevuta (la prima è quella proposta). Puoi anche scrivere una causale diversa al momento.</p>
     <div class="row" style="margin-bottom:10px"><button type="button" class="pri sm" data-act="rcadd">+ Nuova causale</button></div>
     ${R.causali.map((c, i) => `<div class="row" style="margin-bottom:8px;align-items:center"><div style="flex:1"><input type="text" data-path="settings.rcp.causali.${i}.t" value="${esc(c.t)}" style="width:100%"></div><button type="button" class="sm dng" data-act="rcdel" data-i="${i}">Elimina</button></div>`).join('')}</div>`;
+  const NL = navList(), menu = `<div class="card"><h3>Menu</h3><p class="mut" style="margin-top:0">Scegli l'ordine delle voci del menu a sinistra: usa le frecce per spostarle.</p>
+    ${NL.map(([k, l], i) => `<div class="row" style="margin-bottom:6px;align-items:center"><span style="display:inline-flex;width:22px;color:var(--acc)">${NAV_ICON[k] || ''}</span><b style="flex:1">${esc(l)}</b><button type="button" class="sm" data-act="navmv" data-k="${k}" data-d="-1" ${i === 0 ? 'disabled' : ''} title="Sposta su">▲</button><button type="button" class="sm" data-act="navmv" data-k="${k}" data-d="1" ${i === NL.length - 1 ? 'disabled' : ''} title="Sposta giù">▼</button></div>`).join('')}
+    <div class="row" style="margin-top:10px"><button type="button" class="sm" data-act="navreset">Ripristina l'ordine iniziale</button></div></div>`;
   const syn = syncCard() + syProt();
-  const SEC = [['att', 'Dati dell\'attività', 'Nome, contatti, logo', att], ['msg', 'Messaggi', 'WhatsApp, Telegram, email', msg], ['ctr', 'Contratti', 'Modelli di contratto', ctrEditorHtml()], ['rcp', 'Ricevute', 'Diciture e causali', rcp], ['lnk', 'Collegamenti', 'Alloggiati, Questura, tassa di soggiorno', lks], ['bkp', 'Backup dei dati', s.backupDir ? 'Attivo' : 'Non ancora attivo', bkp], ['syn', 'Sincronizzazione', syCfg() ? (SYNC.st === 'err' ? 'Attiva · problema' : SYNC.st === 'none' ? 'Attiva · in attesa degli altri PC' : 'Attiva · stessa rete Wi-Fi') : 'Più PC · facoltativa', syn], ['upd', 'Aggiornamenti', 'Versione ' + APPVER, upd]];
+  const SEC = [['att', 'Dati dell\'attività', 'Nome, contatti, logo', att], ['msg', 'Messaggi', 'WhatsApp, Telegram, email', msg], ['ctr', 'Contratti', 'Modelli di contratto', ctrEditorHtml()], ['nav', 'Menu', 'Ordine delle voci', menu], ['rcp', 'Ricevute', 'Diciture e causali', rcp], ['lnk', 'Collegamenti', 'Alloggiati, Questura, tassa di soggiorno', lks], ['bkp', 'Backup dei dati', s.backupDir ? 'Attivo' : 'Non ancora attivo', bkp], ['syn', 'Sincronizzazione', syCfg() ? (SYNC.st === 'err' ? 'Attiva · problema' : SYNC.st === 'none' ? 'Attiva · in attesa degli altri PC' : 'Attiva · stessa rete Wi-Fi') : 'Più PC · facoltativa', syn], ['upd', 'Aggiornamenti', 'Versione ' + APPVER, upd]];
   if (!SEC.some(x => x[0] === UI.setsec)) UI.setsec = 'att';
   const cur = SEC.find(x => x[0] === UI.setsec);
   view.innerHTML = `<div class="alsplit"><div class="alside">${SEC.map(x => `<a class="alj ${x[0] === UI.setsec ? 'on' : ''}" data-ssel="${x[0]}"><b>${x[1]}</b><small>${esc(x[2])}</small></a>`).join('')}</div><div class="stack">${cur[3]}</div></div>`;
@@ -806,6 +815,8 @@ document.addEventListener('click', async e => {
   if (d.nd !== undefined) { notifOff([d.nd]); return; }
   if (d.act === 'notifclear') { notifOff(notifiche().map(x => x.k)); return; }
   if (d.act === 'linkdone') { linkDone(d.id); return; }
+  if (d.act === 'navmv') { const o = navList().map(x => x[0]), i = o.indexOf(d.k), j = i + Number(d.d); if (i >= 0 && j >= 0 && j < o.length) { [o[i], o[j]] = [o[j], o[i]]; S.settings.navOrder = o; save(true); render(); } return; }
+  if (d.act === 'navreset') { S.settings.navOrder = NAV_ALL.map(x => x[0]); save(true); render(); return; }
   if (d.act === 'rcadd') { S.settings.rcp.causali.push({ id: 'q' + uid(), t: '' }); save(true); render(); return; }
   if (d.act === 'rcdel') { const c = S.settings.rcp.causali[+d.i]; if (c && S.settings.rcp.causali.length > 1 && confirm('Elimino la causale «' + (c.t || 'vuota') + '»?')) { S.settings.rcp.causali.splice(+d.i, 1); save(true); render(); } else if (c && S.settings.rcp.causali.length <= 1) toast('Ne serve almeno una.'); return; }
   if (d.act === 'rcprev') { const pv = document.createElement('dialog'); pv.style.width = 'min(860px,95vw)'; const u = S.units[0] || {}; pv.innerHTML = '<div class="h">Esempio di ricevuta</div><div class="b"><iframe class="pv" sandbox="" style="height:64vh" srcdoc="' + esc(receiptHtml({ no: nextReceiptNo(), date: todayStr(), guest: 'Mario Rossi', unitId: u.id, in: todayStr(), out: addDays(todayStr(), 3), amount: 150, note: S.settings.rcp.causali[0].t })) + '"></iframe></div><div class="ft"><button type="button">Chiudi</button></div>'; document.body.appendChild(pv); pv.showModal(); pv.querySelector('button').onclick = () => { pv.close(); pv.remove(); }; return; }
