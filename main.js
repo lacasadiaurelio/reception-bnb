@@ -118,7 +118,7 @@ ipcMain.handle('lanScan', () => lan.scan());
 ipcMain.handle('lanPair', (e, ip, port, pin) => lan.pair(ip, Number(port), String(pin)));
 ipcMain.handle('refocus', e => { try { const w = BrowserWindow.fromWebContents(e.sender); if (w) { w.blur(); w.focus(); e.sender.focus(); } } catch (_) {} return true; });
 ipcMain.handle('copyText', (e, t) => { require('electron').clipboard.writeText(String(t)); return true; });
-ipcMain.handle('openExternal', (e, url) => { if (/^https?:\/\//i.test(url)) shell.openExternal(url); });
+ipcMain.handle('openExternal', (e, url) => { if (/^(https?:\/\/|mailto:)/i.test(url)) shell.openExternal(url); });
 
 ipcMain.handle('savePdf', async (e, html, suggested) => {
   const r = await dialog.showSaveDialog(win, { defaultPath: suggested || 'preventivo.pdf', filters: [{ name: 'PDF', extensions: ['pdf'] }] });

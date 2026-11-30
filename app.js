@@ -36,7 +36,7 @@ function defaultState() {
       backupDir: '', depositPct: 30,
       brand: { name: '', phone: '', email: '', address: '', site: '', logo: '' },
       inclusi: '', links: defaultLinks(), taxDay: '', notifOff: {},
-      tplNames: {}, contattiExtra: '', condizioni: '', videos: '', tpl: Object.assign({}, DEFAULT_TPL)
+      tplNames: {}, tplCh: {}, tplSubj: {}, contattiExtra: '', condizioni: '', videos: '', tpl: Object.assign({}, DEFAULT_TPL)
     }
   };
 }
@@ -414,6 +414,10 @@ function monthBookings(ym) { return S.bookings.filter(b => active(b) && (b.sourc
 /* --- appartamenti / impostazioni: campi legati con data-path --- */
 const BUILTIN_TPL = [['completa', 'Conferma prenotazione'], ['indicazioni', 'Indicazioni di arrivo'], ['saldo', 'Promemoria saldo'], ['saluto', 'Saluto finale']];
 /* elenco dei messaggi: quelli di base più quelli creati da te; si possono anche eliminare */
+/* dove si invia un messaggio: per aggiungerne uno basta una riga qui */
+const CHANNELS = [['whatsapp', 'WhatsApp'], ['telegram', 'Telegram'], ['email', 'Email']];
+const tplCh = k => { const c = (S.settings.tplCh || {})[k]; return CHANNELS.some(x => x[0] === c) ? c : 'whatsapp'; };
+const chName = c => (CHANNELS.find(x => x[0] === c) || [0, c])[1];
 function tplKeys() {
   const st = S.settings; if (!Array.isArray(st.tplOrder)) st.tplOrder = BUILTIN_TPL.map(x => x[0]).concat(Object.keys(st.tpl || {}).filter(k => !BUILTIN_TPL.some(x => x[0] === k)));
   return st.tplOrder.filter(k => k in (st.tpl || {})).map(k => [k, (BUILTIN_TPL.find(x => x[0] === k) || [0, 'Nuovo messaggio'])[1]]);
@@ -468,13 +472,13 @@ function vImpostazioni(top, view) {
     ${area('settings.inclusi', 'Servizi inclusi (testo nei preventivi)', 3)}${area('settings.condizioni', 'Condizioni / regole (testo nei preventivi)', 4, 'Es. cauzione, tassa di soggiorno, orari di arrivo e partenza, politica di cancellazione…')}${area('settings.videos', 'Link video generali (una per riga: titolo|https://…)', 3, 'Canale YouTube|https://…')}</div>`;
   const lks = `<div class="card"><h3>Collegamenti utili</h3><div class="row" style="margin-bottom:10px"><button class="pri sm" type="button" data-act="linkadd">+ Nuovo collegamento</button></div><p class="mut" style="margin-top:0">Compaiono come pulsanti nel Riepilogo. Scrivi il nome e l'indirizzo del sito (Alloggiati Web, tassa di soggiorno del tuo Comune, commercialista…). Per ognuno puoi attivare un <b>promemoria</b> con data e ora: quando arriva, il pulsante si evidenzia e compare una notifica finché non premi "Segna come fatto". Lascia vuoto l'indirizzo per avere solo il promemoria.</p>${(S.settings.links || []).map((x, i) => { const P = 'settings.links.' + i + '.'; return `<div class="card" style="margin:0 0 10px;padding:12px"><div class="grid g2" style="margin-bottom:6px">${inp(P + 'name', 'Nome del pulsante')}${inp(P + 'url', 'Indirizzo del sito', 'text', 'placeholder="https://…"')}</div><div class="row" style="align-items:flex-end;gap:12px"><label class="feedon" title="Attiva o disattiva il promemoria"><input type="checkbox" data-path="${P}rem.on" ${x.rem && x.rem.on ? 'checked' : ''}> Promemoria</label><div style="min-width:150px">${inp(P + 'rem.date', 'Data', 'date')}</div><div style="min-width:110px">${inp(P + 'rem.time', 'Ora', 'time')}</div><label class="f" style="min-width:150px"><span>Ripeti</span><select data-path="${P}rem.repeat" style="width:100%"><option value="" ${!(x.rem && x.rem.repeat) ? 'selected' : ''}>Una volta</option><option value="month" ${x.rem && x.rem.repeat === 'month' ? 'selected' : ''}>Ogni mese</option></select></label><button type="button" class="sm dng" data-act="linkdel" data-i="${i}" style="margin-left:auto">Elimina</button></div></div>`; }).join('') || '<p class="mut">Nessun collegamento. Premi "+ Nuovo collegamento".</p>'}<div class="row"><button data-act="resetlinks">Ripristina i collegamenti iniziali</button></div></div>`;
   const WTOK = [['nome', 'Nome (solo il primo)'], ['nomecompleto', 'Nome e cognome'], ['alloggio', 'Nome alloggio'], ['arrivo', 'Arrivo 29/08/2026'], ['arrivo_lungo', 'Arrivo 29 agosto 2026'], ['partenza', 'Partenza 31/08/2026'], ['partenza_lunga', 'Partenza 31 agosto 2026'], ['notti', 'Numero notti'], ['ospiti', 'Numero ospiti'], ['totale', 'Totale'], ['acconto', 'Acconto'], ['saldo', 'Saldo'], ['contatti', 'Contatti'], ['attivita', 'Nome attività']];
-  const msg = `<div class="card"><h3>Messaggi WhatsApp</h3><div class="row" style="align-items:center"><button class="pri sm" type="button" data-wa="add">+ Nuovo messaggio</button><span class="mut">Clicca un segnaposto per inserirlo dove si trova il cursore: si riempie dalla prenotazione.</span></div></div>` +
-    tplKeys().map(([k, l]) => `<div class="card" data-wk="${k}"><h3>${esc(tplName(k))}</h3><label class="f"><span>Titolo del messaggio</span><input type="text" data-path="settings.tplNames.${k}" value="${esc((S.settings.tplNames || {})[k] || '')}" placeholder="${esc(l)}" style="width:100%"></label><label class="f"><span>Testo</span><textarea rows="${k === 'completa' ? 16 : 7}" data-path="settings.tpl.${k}" style="width:100%">${esc(getPath(S, 'settings.tpl.' + k))}</textarea></label>
+  const msg = `<div class="card"><h3>Messaggi</h3><div class="row" style="align-items:center"><button class="pri sm" type="button" data-wa="add">+ Nuovo messaggio</button><span class="mut">Per ogni messaggio scegli dove inviarlo (WhatsApp, Telegram, email). Clicca un segnaposto per inserirlo dove si trova il cursore: si riempie dalla prenotazione.</span></div></div>` +
+    tplKeys().map(([k, l]) => `<div class="card" data-wk="${k}"><h3>${esc(tplName(k))}</h3><label class="f"><span>Titolo del messaggio</span><input type="text" data-path="settings.tplNames.${k}" value="${esc((S.settings.tplNames || {})[k] || '')}" placeholder="${esc(l)}" style="width:100%"></label><div class="grid g2"><label class="f"><span>Si invia con</span><select data-path="settings.tplCh.${k}" style="width:100%">${CHANNELS.map(([c, l]) => `<option value="${c}" ${tplCh(k) === c ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label class="f"><span>Oggetto (solo per le email)</span><input type="text" data-path="settings.tplSubj.${k}" value="${esc((S.settings.tplSubj || {})[k] || '')}" placeholder="es. Conferma della prenotazione" style="width:100%"></label></div><label class="f"><span>Testo</span><textarea rows="${k === 'completa' ? 16 : 7}" data-path="settings.tpl.${k}" style="width:100%">${esc(getPath(S, 'settings.tpl.' + k))}</textarea></label>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${WTOK.map(([t, d]) => `<button type="button" class="sm" data-wa="tok" data-k="${t}" title="${esc(d)}">{${t}}</button>`).join('')}</div>
       <div class="row"><button type="button" class="sm" data-wa="prev">Mostra un esempio</button>${DEFAULT_TPL[k] ? '<button type="button" class="sm" data-wa="reset" title="Rimette il testo di esempio del programma">Ripristina il testo di esempio</button>' : ''}<button type="button" class="sm dng" data-wa="del">Elimina questo messaggio</button></div>
       <div class="mut" data-wa-pv style="white-space:pre-wrap;margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:10px" hidden></div></div>`).join('');
   const syn = syncCard() + syProt();
-  const SEC = [['att', 'Dati dell\'attività', 'Nome, contatti, logo', att], ['msg', 'Messaggi WhatsApp', 'Testi pronti per gli ospiti', msg], ['lnk', 'Collegamenti', 'Alloggiati, Questura, tassa di soggiorno', lks], ['bkp', 'Backup dei dati', s.backupDir ? 'Attivo' : 'Non ancora attivo', bkp], ['syn', 'Sincronizzazione', syCfg() ? (SYNC.st === 'err' ? 'Attiva · problema' : SYNC.st === 'none' ? 'Attiva · in attesa degli altri PC' : 'Attiva · stessa rete Wi-Fi') : 'Più PC · facoltativa', syn], ['upd', 'Aggiornamenti', 'Versione ' + APPVER, upd]];
+  const SEC = [['att', 'Dati dell\'attività', 'Nome, contatti, logo', att], ['msg', 'Messaggi', 'WhatsApp, Telegram, email', msg], ['lnk', 'Collegamenti', 'Alloggiati, Questura, tassa di soggiorno', lks], ['bkp', 'Backup dei dati', s.backupDir ? 'Attivo' : 'Non ancora attivo', bkp], ['syn', 'Sincronizzazione', syCfg() ? (SYNC.st === 'err' ? 'Attiva · problema' : SYNC.st === 'none' ? 'Attiva · in attesa degli altri PC' : 'Attiva · stessa rete Wi-Fi') : 'Più PC · facoltativa', syn], ['upd', 'Aggiornamenti', 'Versione ' + APPVER, upd]];
   if (!SEC.some(x => x[0] === UI.setsec)) UI.setsec = 'att';
   const cur = SEC.find(x => x[0] === UI.setsec);
   view.innerHTML = `<div class="alsplit"><div class="alside">${SEC.map(x => `<a class="alj ${x[0] === UI.setsec ? 'on' : ''}" data-ssel="${x[0]}"><b>${x[1]}</b><small>${esc(x[2])}</small></a>`).join('')}</div><div class="stack">${cur[3]}</div></div>`;
@@ -613,7 +617,7 @@ function openBooking(id, pre) {
       <label class="f" style="margin-top:10px"><span>Note</span><textarea name="notes" rows="3">${esc(b.notes)}</textarea></label></section>
   </div><aside class="bk-side"><div class="sumcard"><div class="mut">Notti</div><div class="big" id="sn">—</div></div>
     <div class="sumcard"><div class="row"><span class="mut sp">Totale</span><b id="st">—</b></div><div class="row"><span class="mut sp">Acconto</span><b id="sd">—</b></div><div class="row"><span class="mut sp">Da incassare</span><b id="ss" style="color:var(--amber)">—</b></div></div>
-    ${isNew ? '' : `<div class="sumcard"><div class="mut" style="margin-bottom:6px">Messaggio WhatsApp</div><select id="tplsel" style="width:100%;margin-bottom:8px">${tplKeys().map(([k]) => `<option value="${k}">${esc(tplName(k))}</option>`).join('')}</select><textarea id="wapv" rows="6" style="width:100%;margin-bottom:8px;font-size:12px" title="Puoi modificare il testo prima di inviarlo"></textarea><div class="row"><button type="button" class="wa sm" id="wabtn">Apri WhatsApp</button><button type="button" class="sm" id="cpbtn">Copia testo</button></div></div>`}
+    ${isNew ? '' : `<div class="sumcard"><div class="mut" style="margin-bottom:6px">Messaggio</div><select id="tplsel" style="width:100%;margin-bottom:8px">${tplKeys().map(([k]) => `<option value="${k}">${esc(tplName(k))} · ${esc(chName(tplCh(k)))}</option>`).join('')}</select><textarea id="wapv" rows="6" style="width:100%;margin-bottom:8px;font-size:12px" title="Puoi modificare il testo prima di inviarlo"></textarea><div class="row"><button type="button" class="wa sm" id="wabtn">Invia</button><button type="button" class="sm" id="cpbtn">Copia testo</button></div></div>`}
     ${isNew || b.source === 'block' ? '' : ctrCard(b)}
     ${isNew || ical || b.source === 'block' || b.source === 'booking' ? '' : `<div class="sumcard"><div class="mut" style="margin-bottom:6px">Ricevuta${b.receiptNo ? ' n. ' + esc(b.receiptNo) : ''}</div><div class="row"><button type="button" class="sm" id="rcpbtn">Crea ricevuta (PDF)</button></div><div class="mut" id="rcpmsg" style="font-size:12px;margin-top:6px">Si crea dai pagamenti segnati come ricevuti.</div></div>`}
   </aside></div></div><div class="ft">${isNew || ical ? '' : '<button type="button" class="dng" id="delb" style="margin-right:auto">Elimina</button>'}<button type="button" id="cancelb">Chiudi</button><button type="submit" class="pri" id="saveb" value="ok">Salva</button></div></form>`;
@@ -649,10 +653,23 @@ function openBooking(id, pre) {
     const gen = () => fill(S.settings.tpl[dlg.querySelector('#tplsel').value] || '', Object.assign({}, b, read()));
     const refresh = () => { if (!dirty) pv.value = gen(); };
     pv.addEventListener('input', () => { dirty = true; });
-    dlg.querySelector('#tplsel').addEventListener('change', () => { dirty = false; refresh(); });
-    f.addEventListener('input', refresh); f.addEventListener('change', refresh); refresh();
+    const sel = dlg.querySelector('#tplsel');
+    const label = () => { const c = tplCh(sel.value); wa.textContent = c === 'email' ? 'Apri email' : 'Apri ' + chName(c); wa.className = (c === 'whatsapp' ? 'wa ' : 'pri ') + 'sm'; };
+    sel.addEventListener('change', () => { dirty = false; refresh(); label(); });
+    f.addEventListener('input', refresh); f.addEventListener('change', refresh); refresh(); label();
     const txt = () => pv.value;
-    wa.onclick = () => { const p = f.elements.phone.value; if (!p) { alert('Inserisci il telefono dell\'ospite.'); return; } api.openExternal(waLink(p, txt())); };
+    wa.onclick = async () => {
+      const c = tplCh(sel.value), cur = Object.assign({}, b, read());
+      if (c === 'email') {
+        const em = String(f.elements.email.value || '').trim(); if (!em) { alert('Inserisci l\'email dell\'ospite.'); return; }
+        const subj = fill((S.settings.tplSubj || {})[sel.value] || tplName(sel.value), cur);
+        api.openExternal('mailto:' + encodeURIComponent(em) + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(txt()));
+        return;
+      }
+      const p = f.elements.phone.value; if (!p) { alert('Inserisci il telefono dell\'ospite.'); return; }
+      if (c === 'telegram') { try { await navigator.clipboard.writeText(txt()); } catch (_) {} api.openExternal('https://t.me/+' + phoneDigits(p)); toast('Testo copiato: incollalo nella chat di Telegram'); return; }
+      api.openExternal(waLink(p, txt()));
+    };
     dlg.querySelector('#cpbtn').onclick = async () => { await navigator.clipboard.writeText(txt()); toast('Testo copiato'); };
   }
   if (!isNew && b.source !== 'block') ctrBind(dlg, b, read);
