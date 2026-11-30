@@ -1,7 +1,7 @@
-## Novità della 1.14.0
+## Novità della 1.14.1
 
-- **Scheda prenotazione semplice**: solo Soggiorno, Ospite, Pagamenti e Operatività. Il resto si fa dal menu a sinistra, partendo dalla prenotazione.
-- **Ricevute** (nuova voce del menu): elenco delle ricevute inviate e "+ Crea ricevuta" da una prenotazione qualsiasi, anche Booking. Importo e causale a scelta, numero progressivo per anno, più ricevute per la stessa prenotazione.
-- **Messaggi** (nuova voce del menu): storico dei messaggi inviati e "+ Crea messaggio": scegli prenotazione e testo, invia con WhatsApp, Telegram o Email, oppure copia.
-- **Contratti**: nuovo tasto "Contratto per un ospite": scegli la prenotazione, completa i dati e stampa.
-- Ricevute e messaggi si sincronizzano tra i PC.
+- **Stessa logica per Messaggi, Ricevute, Contratti e Preventivi**: nel menu trovi l'elenco di quello che hai già fatto (a chi, quando) e il tasto per crearne uno nuovo; la personalizzazione sta in Impostazioni, in una sezione per ciascuno.
+- **Impostazioni › Ricevute**: titolo, diciture, nota in fondo, cosa mostrare e causali a elenco (aggiungi, modifica, elimina).
+- **Impostazioni › Contratti**: i modelli di contratto si gestiscono qui. Nel menu Contratti c'è lo storico dei contratti stampati, con "Riapri".
+- **Impostazioni › Preventivi**: acconto predefinito, servizi inclusi e condizioni.
+- **Tasto Impostazioni** nella barra azioni di Preventivi, Contratti, Ricevute e Messaggi: porta direttamente alla sezione giusta.
