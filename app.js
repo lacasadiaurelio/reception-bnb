@@ -210,7 +210,15 @@ function render() {
     `${S.settings.backupDir ? `<div class="foot" id="savemsg">${esc(lastSaveMsg)}</div>` : '<a class="bkbtn" data-act="gobackup" title="I dati sono solo su questo PC: scegli una cartella per le copie di sicurezza"><i class="dot am"></i><span>Attiva il backup<small>Dati solo su questo PC</small></span></a>'}${typeof APPVER === 'string' && APPVER ? `<div class="ver">v${esc(APPVER)}${typeof syTag === 'function' ? syTag() : ''}</div>` : ''}`;
   const v = { oggi: vOggi, calendario: vCalendario, prenotazioni: vPrenotazioni, preventivi: vPreventivi, contratti: (t, v) => vContratti(t, v), conti: vConti, appartamenti: vAppartamenti, impostazioni: vImpostazioni }[UI.view];
   const top = document.getElementById('top'), view = document.getElementById('view');
-  top.innerHTML = ''; v(top, view); drawNotif(); enhanceCards();
+  top.innerHTML = ''; v(top, view); moveActions(top); drawNotif(); enhanceCards();
+}
+/* Barra in alto = solo titolo; tutti i comandi della schermata vanno nella barra azioni in basso a destra */
+function moveActions(top) {
+  let bar = document.getElementById('actbar');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'actbar'; document.querySelector('main').appendChild(bar); }
+  bar.innerHTML = '';
+  [...top.children].forEach(el => { if (el.tagName !== 'H2') bar.appendChild(el); });
+  bar.classList.toggle('empty', !bar.children.length);
 }
 /* Pannelli richiudibili: clic sul titolo (freccia a destra). Lo stato si ricorda per ogni pannello. */
 const COLL_KEY = 'reception.collapsed';

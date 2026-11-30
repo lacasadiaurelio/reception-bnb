@@ -237,3 +237,9 @@ table.cal td.selstart{outline:2px solid #f59e0b;outline-offset:-2px;background:r
 .qact>svg{flex:none;width:26px;height:26px;color:var(--acc)}.qact b{display:block;font-size:16px}.qact span{font-size:12.5px}
 .qact:hover{background:rgba(34,211,238,.07);border-color:rgba(34,211,238,.4)}
 .qact.busy{pointer-events:none}.qact.busy>svg{animation:sp 1s ease-in-out infinite}
+
+/* barra azioni in basso a destra */
+#actbar{position:fixed;right:24px;bottom:18px;z-index:40;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:10px;max-width:calc(100vw - 290px);padding:10px 12px;background:rgba(10,16,32,.9);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.45);backdrop-filter:blur(10px)}
+#actbar.empty{display:none}
+#actbar b{min-width:60px;text-align:center}
+#view{padding-bottom:96px}
