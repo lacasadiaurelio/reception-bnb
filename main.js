@@ -130,7 +130,7 @@ ipcMain.handle('printHtml', async (e, html) => {
   const w = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
   try {
     await w.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
-    return await new Promise(res => w.webContents.print({ silent: false, printBackground: true, margins: { marginType: 'default' } }, (ok, reason) => res({ ok, reason })));
+    return await new Promise(res => w.webContents.print({ silent: false, printBackground: true, pageSize: 'A4', margins: { marginType: 'custom', top: 0.7, bottom: 0.7, left: 0.8, right: 0.8 } }, (ok, reason) => res({ ok, reason })));
   } finally { w.destroy(); }
 });
 

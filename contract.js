@@ -137,6 +137,24 @@ function ctrCard(b) {
     <div class="row"><button type="button" class="sm pri" data-cb="print" title="Stampa il contratto con i dati inseriti">Stampa contratto</button></div>
     <div id="ctrmsg" class="mut" style="font-size:12px;margin-top:6px"></div></div>`;
 }
+/* Pagina A4 pronta per la stampa: titolo centrato, paragrafi giustificati, firme che non si spezzano. */
+function ctrHtml(txt, preview) {
+  const lines = String(txt || '').replace(/\r/g, '').split('\n');
+  let first = true;
+  const body = lines.map(l => {
+    const t = l.trim();
+    if (!t) return '<div class="sp"></div>';
+    if (/^[X_\s]{6,}$/.test(t) || /_{8,}\s{3,}_{8,}/.test(t)) return '<p class="sig">' + esc(l).replace(/ /g, '&nbsp;') + '</p>';
+    if (first) { first = false; return '<h1>' + esc(t) + '</h1>'; }
+    if (t.length < 45 && !/[.,;:]$/.test(t) && !/_{3,}/.test(t)) return '<h2>' + esc(t) + '</h2>';
+    return '<p>' + esc(t) + '</p>';
+  }).join('');
+  const css = '@page{size:A4}*{box-sizing:border-box}body{font:11pt/1.45 "Times New Roman",Georgia,serif;color:#000;margin:0}' +
+    'h1{font-size:15pt;text-align:center;margin:0 0 12pt}h2{font-size:11.5pt;text-align:center;margin:10pt 0 4pt;break-after:avoid}' +
+    'p{margin:0 0 5pt;text-align:justify;orphans:3;widows:3}.sp{height:5pt}.sig{margin-top:26pt;white-space:nowrap;break-inside:avoid;text-align:left}' +
+    (preview ? 'html{background:#d8dce3}body{max-width:210mm;margin:12px auto;padding:18mm 20mm;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25)}' : '');
+  return '<html><head><meta charset="utf-8"><style>' + css + '</style></head><body>' + body + '</body></html>';
+}
 function ctrBind(dlg, b, read) {
   if (!dlg.querySelector('[data-cg]') && !dlg.querySelector('[data-cb]')) return;
   dlg.querySelectorAll('[data-cg]').forEach(i => { const h = () => { ctrOf(b.id)[i.dataset.cg] = i.value; save(); }; i.addEventListener('input', h); i.addEventListener('change', h); });
@@ -153,9 +171,9 @@ function ctrBind(dlg, b, read) {
     if (k === 'print') {
       const v = ctrVals(o), txt = ctrFill(t.text, v), left = ['nome', 'nascita_luogo', 'nascita_data', 'residenza', 'indirizzo', 'cf'].filter(x => !v[x]).length;
       if (left && !confirm('Mancano ancora ' + left + ' dati dell\'ospite: nel contratto resteranno righe vuote da compilare a penna. Stampo lo stesso?')) return;
-      const h = '<html><head><meta charset="utf-8"><style>body{font:12px/1.5 Arial,sans-serif;margin:34px;color:#111}pre{white-space:pre-wrap;font:inherit;margin:0}</style></head><body><pre>' + esc(txt) + '</pre></body></html>';
+      const h = ctrHtml(txt, false), hp = ctrHtml(txt, true);
       const pv = document.createElement('dialog'); pv.style.width = 'min(860px,95vw)';
-      pv.innerHTML = '<div class="h">Anteprima del contratto</div><div class="b"><iframe class="pv" sandbox="" style="height:64vh" srcdoc="' + esc(h) + '"></iframe></div><div class="ft"><button type="button" data-x="no">Chiudi</button><button type="button" class="pri" data-x="ok">Stampa</button></div>';
+      pv.innerHTML = '<div class="h">Anteprima del contratto</div><div class="b"><iframe class="pv" sandbox="" style="height:64vh" srcdoc="' + esc(hp) + '"></iframe></div><div class="ft"><button type="button" data-x="no">Chiudi</button><button type="button" class="pri" data-x="ok">Stampa</button></div>';
       document.body.appendChild(pv); pv.showModal();
       const go = await new Promise(res => { pv.addEventListener('click', ev => { const x = ev.target.closest('[data-x]'); if (x) res(x.dataset.x === 'ok'); }); pv.addEventListener('close', () => res(false)); });
       pv.close(); pv.remove(); if (!go) return;
