@@ -304,10 +304,13 @@ document.addEventListener('click', e => {
 }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.notif) { UI.notif = false; drawNotif(); } });
 
-/* schede del Riepilogo: la vista corrente e due azioni rapide */
-const TAB_ICO = { oggi: NAVI('<rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5" rx="1.5"/><rect x="13.5" y="11.5" width="7.5" height="9.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/>'), new: NAVI('<path d="M12 5v14M5 12h14"/>'), sync: NAVI('<path d="M21 12a9 9 0 0 1-15.5 6.2M3 12a9 9 0 0 1 15.5-6.2"/><path d="M18.5 2v4h-4M5.5 22v-4h4"/>') };
+/* riquadri di azione rapida nel Riepilogo */
+const TAB_ICO = { new: NAVI('<path d="M12 5v14M5 12h14"/>'), sync: NAVI('<path d="M21 12a9 9 0 0 1-15.5 6.2M3 12a9 9 0 0 1 15.5-6.2"/><path d="M18.5 2v4h-4M5.5 22v-4h4"/>') };
 function oggiTabs() {
-  return `<div class="tabs"><a class="tab on">${TAB_ICO.oggi}<span>Riepilogo</span></a><a class="tab" data-act="new" title="Nuova prenotazione o chiusura">${TAB_ICO.new}<span>Nuova prenotazione</span></a><a class="tab${syncing ? ' busy' : ''}" data-act="sync" title="Scarica ora le prenotazioni da Booking e Airbnb">${TAB_ICO.sync}<span>Sincronizza da Booking</span></a></div>`;
+  const ats = Object.values(S.sync || {}).map(x => x && x.at).filter(Boolean).sort(), last = ats.length ? new Date(ats[ats.length - 1]) : null;
+  const lastTxt = last ? 'Ultimo aggiornamento: ' + (last.toDateString() === new Date().toDateString() ? 'oggi alle ' : last.toLocaleDateString('it-IT') + ' alle ') + last.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : 'Scarica ora le prenotazioni dai calendari collegati.';
+  return `<div class="qacts"><a class="card qact" data-act="new" title="Nuova prenotazione o chiusura">${TAB_ICO.new}<div><b>Nuova prenotazione</b><span class="mut">Diretta, oppure chiusura di date</span></div></a>` +
+    `<a class="card qact${syncing ? ' busy' : ''}" data-act="sync" title="Scarica ora le prenotazioni da Booking e Airbnb">${TAB_ICO.sync}<div><b>${syncing ? 'Aggiornamento in corso…' : 'Sincronizza da Booking'}</b><span class="mut">${esc(lastTxt)}</span></div></a></div>`;
 }
 function vOggi(top, view) {
   top.innerHTML = '<h2>Oggi · ' + new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }) + '</h2>';
