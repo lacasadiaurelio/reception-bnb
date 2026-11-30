@@ -543,14 +543,14 @@ function quoteHtml(q) {
   ${S.settings.condizioni ? `<h2>Condizioni</h2><div>${esc(S.settings.condizioni).replace(/\n/g, '<br>')}</div>` : ''}
   <h2>Contatti</h2><div>${esc(B.name)} · WhatsApp ${esc(B.phone)}${B.email ? ' · ' + esc(B.email) : ''}</div></body></html>`;
 }
-function receiptHtml(b) {
+function receiptHtml(b, ov) {
   const u = unitOf(b.unitId) || {}, B = S.settings.brand || {};
   const n = nightsBetween(b.in, b.out), tot = Number(b.total) || 0, dep = Math.min(b.deposit === '' || b.deposit == null ? Math.round(tot * (S.settings.depositPct || 0)) / 100 : Number(b.deposit) || 0, tot), tax = Number(b.tax) || 0;
   const mL = k => ({ bonifico: 'bonifico', contanti: 'contanti', booking: 'Booking' }[k] || k || '');
   const rows = [];
   if (b.depositPaid && dep > 0) rows.push(['Acconto ricevuto' + (b.depositMethod ? ' (' + mL(b.depositMethod) + ')' : ''), dep]);
   if (b.balancePaid) rows.push(['Saldo ricevuto' + (b.balanceMethod ? ' (' + mL(b.balanceMethod) + ')' : ''), Math.max(0, tot - (b.depositPaid ? dep : 0))]);
-  const paid = rows.reduce((s, r) => s + r[1], 0), due = Math.max(0, tot - paid);
+  const paid = ov != null ? ov : rows.reduce((s, r) => s + r[1], 0), due = Math.max(0, tot - paid);
   return `<!doctype html><html><head><meta charset="utf-8"><style>
   body{font:13px/1.5 "Segoe UI",Arial,sans-serif;color:#1b2a33;margin:0;padding:28px 34px}
   .hd{display:flex;align-items:center;gap:16px;border-bottom:3px solid #0e3b4f;padding-bottom:12px;margin-bottom:18px}.hd img{height:56px}
@@ -650,7 +650,7 @@ function openBooking(id, pre) {
     <div class="sumcard"><div class="row"><span class="mut sp">Totale</span><b id="st">—</b></div><div class="row"><span class="mut sp">Acconto</span><b id="sd">—</b></div><div class="row"><span class="mut sp">Da incassare</span><b id="ss" style="color:var(--amber)">—</b></div></div>
     ${isNew ? '' : `<div class="sumcard" data-pane="msg"><div class="mut" style="margin-bottom:6px">Messaggio</div><select id="tplsel" style="width:100%;margin-bottom:8px">${tplKeys().map(([k]) => `<option value="${k}">${esc(tplName(k))}</option>`).join('')}</select><textarea id="wapv" rows="6" style="width:100%;margin-bottom:8px;font-size:12px" title="Puoi modificare il testo prima di inviarlo"></textarea><div class="row" style="gap:6px">${CHANNELS.map(([c, l, i]) => `<button type="button" class="sm chb ${c}" data-ch="${c}" title="Invia con ${l}">${i}<span>${l}</span></button>`).join('')}<button type="button" class="sm" id="cpbtn" title="Copia il testo negli appunti">Copia testo</button></div></div>`}
     ${isNew || b.source === 'block' ? '' : ctrCard(b)}
-    ${isNew || ical || b.source === 'block' || b.source === 'booking' ? '' : `<div class="sumcard" data-pane="rcp"><div class="mut" style="margin-bottom:6px">Ricevuta${b.receiptNo ? ' n. ' + esc(b.receiptNo) : ''}</div><div class="row"><button type="button" class="sm" id="rcpbtn">Crea ricevuta (PDF)</button></div><div class="mut" id="rcpmsg" style="font-size:12px;margin-top:6px">Si crea dai pagamenti segnati come ricevuti.</div></div>`}
+    ${isNew || b.source === 'block' ? '' : `<div class="sumcard" data-pane="rcp"><div class="mut" style="margin-bottom:6px">Ricevuta${b.receiptNo ? ' n. ' + esc(b.receiptNo) : ''}</div>${ical || b.source === 'booking' ? `<label class="f" style="margin-bottom:8px"><span>Importo della ricevuta €</span><input type="number" step="0.01" min="0" id="rcpamt" value="${esc(b.total)}" style="width:100%"></label>` : ''}<div class="row"><button type="button" class="sm" id="rcpbtn">Crea ricevuta (PDF)</button></div><div class="mut" id="rcpmsg" style="font-size:12px;margin-top:6px">${ical || b.source === 'booking' ? 'Rilasciala solo se l\'ospite la chiede: indica l\'importo da riportare.' : 'Si crea dai pagamenti segnati come ricevuti.'}</div></div>`}
   </aside></div></div><div class="ft">${isNew || ical ? '' : '<button type="button" class="dng" id="delb" style="margin-right:auto">Elimina</button>'}<button type="button" id="cancelb">Chiudi</button><button type="submit" class="pri" id="saveb" value="ok">Salva</button></div></form>`;
   const f = dlg.querySelector('#bf');
   if (!isNew && b.source !== 'block') bkTabs(dlg);
@@ -706,11 +706,13 @@ function openBooking(id, pre) {
   const rc = dlg.querySelector('#rcpbtn');
   if (rc) rc.onclick = async () => {
     const cur = Object.assign({}, b, read()), msg2 = dlg.querySelector('#rcpmsg');
-    if (!cur.depositPaid && !cur.balancePaid) { msg2.textContent = 'Segna prima "Acconto ricevuto" o "Saldo incassato".'; msg2.style.color = 'var(--warn,#f59e0b)'; return; }
+    const amtEl = dlg.querySelector('#rcpamt'), ov = amtEl ? Number(amtEl.value) : null;
+    if (amtEl && !(ov > 0)) { msg2.textContent = 'Inserisci l\'importo della ricevuta.'; msg2.style.color = 'var(--warn,#f59e0b)'; return; }
+    if (!amtEl && !cur.depositPaid && !cur.balancePaid) { msg2.textContent = 'Segna prima "Acconto ricevuto" o "Saldo incassato".'; msg2.style.color = 'var(--warn,#f59e0b)'; return; }
     if (!cur.guest) { msg2.textContent = 'Inserisci il nome dell\'ospite.'; msg2.style.color = 'var(--warn,#f59e0b)'; return; }
     const st = S.bookings.find(x => x.id === b.id) || b; assignReceipt(st); b.receiptNo = st.receiptNo; b.receiptDate = st.receiptDate; save();
     cur.receiptNo = st.receiptNo; cur.receiptDate = st.receiptDate;
-    const p = await api.savePdf(receiptHtml(cur), 'Ricevuta-' + st.receiptNo.replace('/', '-') + '-' + (cur.guest || 'ospite').replace(/[^\w\- ]/g, '') + '.pdf');
+    const p = await api.savePdf(receiptHtml(cur, ov), 'Ricevuta-' + st.receiptNo.replace('/', '-') + '-' + (cur.guest || 'ospite').replace(/[^\w\- ]/g, '') + '.pdf');
     msg2.textContent = p ? 'Ricevuta ' + st.receiptNo + ' salvata.' : 'Ricevuta ' + st.receiptNo + ' pronta, PDF non salvato.'; msg2.style.color = '';
   };
   f.onsubmit = ev => {
