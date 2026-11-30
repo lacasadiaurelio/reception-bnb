@@ -202,7 +202,7 @@ const NAV_ICON = {
   conti: NAVI('<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><path d="M4 7.5V17a2 2 0 0 0 2 2h12.5a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18.5 8H6.5A2.5 2.5 0 0 1 4 7.5z"/><circle cx="16" cy="13.5" r="1.1"/>'),
   appartamenti: NAVI('<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/>')
 };
-const NAV = [['oggi', 'Riepilogo'], ['calendario', 'Calendario'], ['prenotazioni', 'Prenotazioni'], ['preventivi', 'Preventivi'], ['contratti', 'Contratti'], ['conti', 'Contabilità'], ['appartamenti', 'Alloggi']];
+const NAV = [['oggi', 'Riepilogo'], ['calendario', 'Calendario'], ['prenotazioni', 'Prenotazioni'], ['preventivi', 'Preventivi'], ['contratti', 'Contratti'], ['conti', 'Contabilità'], ['appartamenti', 'Alloggi'], ['impostazioni', 'Impostazioni']];
 function render() {
   document.getElementById('side').innerHTML = '<div class="brand"><img src="logo.svg" alt=""><h1>Reception<br><span>Gestionale alloggi</span></h1></div>' +
     NAV.map(([k, l]) => `<a class="${UI.view === k ? 'on' : ''}" data-nav="${k}">${NAV_ICON[k] || ''}<span>${l}</span></a>`).join('') +
@@ -286,14 +286,12 @@ const ICON_MSG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" st
 const ICON_IMP = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6"/><path d="m9.5 14.5 2.5 2.5 2.5-2.5"/></svg>';
 const ICON_SYNC = '<svg viewBox="0 0 30 24" width="32" height="25" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v13"/><path d="M2.5 11 8 16.5 13.5 11"/><path d="M2.5 21h11" opacity=".55"/><text x="17" y="18" font-family="Inter,Arial,sans-serif" font-size="15" font-weight="800" fill="currentColor" stroke="none">B</text></svg>';
 const ICON_GEAR = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+NAV_ICON.impostazioni = ICON_GEAR.replace('width="20" height="20"', 'width="18" height="18"');
 function drawNotif() {
   const old = document.getElementById('notifpanel'); if (old) old.remove();
   const top = document.getElementById('top'), n = notifiche(); top.querySelectorAll('.bell,.gear,.syncb,.newb').forEach(x => x.remove());
-  const nbn = document.createElement('button'); nbn.className = 'newb pri'; nbn.dataset.act = 'new'; nbn.title = 'Nuova prenotazione / chiusura'; nbn.innerHTML = '+P'; top.appendChild(nbn);
-  const sb = document.createElement('button'); sb.className = 'syncb' + (syncing ? ' busy' : ''); sb.dataset.act = 'sync'; sb.title = 'Aggiorna dai calendari (scarica ora le prenotazioni da Booking e Airbnb)'; sb.innerHTML = ICON_SYNC; top.appendChild(sb);
   const b = document.createElement('button'); b.className = 'bell' + (n.length ? ' has' : ''); b.dataset.act = 'notif'; b.title = n.length ? n.length + ' notific' + (n.length === 1 ? 'a' : 'he') : 'Nessuna notifica';
   b.innerHTML = ICON_MSG + (n.length ? `<span class="bdg">${n.length}</span>` : ''); top.appendChild(b);
-  const g = document.createElement('button'); g.className = 'gear' + (UI.view === 'impostazioni' ? ' on' : ''); g.dataset.nav = 'impostazioni'; g.title = 'Impostazioni'; g.innerHTML = ICON_GEAR; top.appendChild(g);
   if (!UI.notif) return;
   const p = document.createElement('div'); p.id = 'notifpanel';
   p.innerHTML = `<div class="nh"><span>Centro notifiche</span>${n.length ? '<button class="sm" data-act="notifclear">Cancella tutte</button>' : ''}</div>` + (n.length ? n.map(x => `<div class="ni ${x.l}"><button class="nx" data-nd="${esc(x.k)}" title="Elimina questa notifica" aria-label="Elimina">×</button><b>${x.t}</b><div>${x.h}</div></div>`).join('') : '<div class="ni ok2">Tutto a posto: nessuna notifica.</div>');
@@ -306,6 +304,11 @@ document.addEventListener('click', e => {
 }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.notif) { UI.notif = false; drawNotif(); } });
 
+/* schede del Riepilogo: la vista corrente e due azioni rapide */
+const TAB_ICO = { oggi: NAVI('<rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5" rx="1.5"/><rect x="13.5" y="11.5" width="7.5" height="9.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/>'), new: NAVI('<path d="M12 5v14M5 12h14"/>'), sync: NAVI('<path d="M21 12a9 9 0 0 1-15.5 6.2M3 12a9 9 0 0 1 15.5-6.2"/><path d="M18.5 2v4h-4M5.5 22v-4h4"/>') };
+function oggiTabs() {
+  return `<div class="tabs"><a class="tab on">${TAB_ICO.oggi}<span>Riepilogo</span></a><a class="tab" data-act="new" title="Nuova prenotazione o chiusura">${TAB_ICO.new}<span>Nuova prenotazione</span></a><a class="tab${syncing ? ' busy' : ''}" data-act="sync" title="Scarica ora le prenotazioni da Booking e Airbnb">${TAB_ICO.sync}<span>Sincronizza da Booking</span></a></div>`;
+}
 function vOggi(top, view) {
   top.innerHTML = '<h2>Oggi · ' + new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }) + '</h2>';
   const t = todayStr(), t7 = addDays(t, 7);
@@ -325,7 +328,7 @@ function vOggi(top, view) {
       ${same.map(b => { const n = nightsBetween(b.in, b.out); return `<div class="nxb"><div><a href="#" data-edit="${b.id}"><b>${esc(b.guest || srcLabel(b))}</b></a> · ${esc((unitOf(b.unitId) || {}).name)}</div><div class="mut">${itDate(b.in)} → ${itDate(b.out)} · ${n} nott${n === 1 ? 'e' : 'i'}${b.phone ? ' · ' + esc(b.phone) : ''}</div>${d === t ? (key === 'in' ? `<div style="margin-top:6px"><button class="sm" data-tog="${b.id}:ci">${b.ciDone ? '✔ Check-in fatto' : 'Segna check-in'}</button></div>` : `<div style="margin-top:6px"><button class="sm" data-tog="${b.id}:co">${b.coDone ? '✔ Check-out fatto' : 'Segna check-out'}</button> <button class="sm" data-tog="${b.id}:cl">${b.cleanDone ? '✔ Pulita' : 'Pulizia fatta'}</button></div>`) : ''}</div>`; }).join('')}
       ${later.length ? `<div class="mut" style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">Poi: ${later.map(b => `<a href="#" data-edit="${b.id}">${esc(b.guest || srcLabel(b))}</a> (${itDate(b[key]).slice(0, 5)})`).join(' · ')}</div>` : ''}</div>`;
   };
-  view.innerHTML = banners() + kpiOggi() +
+  view.innerHTML = oggiTabs() + banners() + kpiOggi() +
     `<div class="grid g2">${nextCard('Prossimo arrivo', 'in', 'Nessun arrivo in programma.')}${nextCard('Prossima partenza', 'out', 'Nessuna partenza in programma.')}</div>
     <div class="card"><h3>Pulizie da fare (partenze recenti non ancora pulite)</h3>${tbl(clean, 'out', 'Nessuna pulizia in sospeso.')}</div>
     <div class="card"><h3>Collegamenti utili</h3>${(() => { const due = linkDue(), dueIds = new Set(due.map(x => x.id)), L = (S.settings.links || []).map(x => ({ id: x.id, n: String(x.name || '').trim(), u: linkUrl(x.url) })).filter(x => x.n && x.u); const alert = due.map(x => `<div class="warn" style="margin-bottom:8px">⏰ <b>${esc(x.name)}</b>: promemoria del ${esc(x.when)}. <button class="sm" data-act="linkdone" data-id="${esc(x.id)}" style="margin-left:8px">Segna come fatto</button></div>`).join(''); return L.length ? `${alert}<div class="row">${L.map(x => `<a class="btnlink${dueIds.has(x.id) ? ' due' : ''}" href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.n)} ↗</a>`).join('')}</div><p class="mut" style="margin:10px 0 0">I collegamenti si cambiano in Impostazioni → Collegamenti.</p>` : alert + '<p class="mut" style="margin:0">Nessun collegamento impostato. Puoi aggiungerli in Impostazioni → Collegamenti.</p>'; })()}</div>`;
