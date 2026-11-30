@@ -219,10 +219,13 @@ function render() {
   top.innerHTML = ''; v(top, view); moveActions(top); drawNotif(); enhanceCards();
 }
 /* Barra in alto = solo titolo; tutti i comandi della schermata vanno nella barra azioni in basso a destra */
+document.addEventListener('click', e => { const g = e.target.closest('[data-goset]'); if (!g) return; UI.setsec = g.dataset.goset; UI.view = 'impostazioni'; render(); });
 function moveActions(top) {
   let bar = document.getElementById('actbar');
   if (!bar) { bar = document.createElement('div'); bar.id = 'actbar'; document.querySelector('main').appendChild(bar); }
   bar.innerHTML = '';
+  const SETS = { preventivi: 'prv', contratti: 'ctr', ricevute: 'rcp', messaggi: 'msg' };
+  if (SETS[UI.view]) { const g = document.createElement('button'); g.className = 'icb'; g.dataset.goset = SETS[UI.view]; g.title = 'Apri le impostazioni di questa pagina'; g.innerHTML = ICON_GEAR.replace('width="20" height="20"', 'width="17" height="17"') + '<span>Impostazioni</span>'; top.appendChild(g); }
   [...top.children].forEach(el => { if (el.tagName !== 'H2') bar.appendChild(el); });
   bar.classList.toggle('empty', !bar.children.length);
 }
