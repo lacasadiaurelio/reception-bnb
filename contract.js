@@ -122,16 +122,16 @@ document.addEventListener('click', async e => {
 function ctrSection(b) {
   const T = ctrTpls(), g = ctrOf(b.id);
   const f = (k, l, ph, type) => `<label class="f"><span>${l}</span><input type="${type || 'text'}" data-cg="${k}" value="${esc(g[k] || '')}" placeholder="${esc(ph || '')}" style="width:100%"></label>`;
-  return `<section class="bk-sec"><h4>Dati per il contratto</h4>
+  return `<section class="bk-sec" data-pane="ctr"><h4>Dati per il contratto</h4>
     <div class="mut" style="margin-bottom:8px">Nome, date e importi li prende dalla prenotazione. Qui inserisci i dati dal documento: restano solo su questo PC, non si sincronizzano con gli altri PC.</div>
     <div class="grid g3">${f('nascita_luogo', 'Nato a', 'Città (prov.)')}${f('nascita_data', 'Data di nascita', '', 'date')}${f('cf', 'Codice fiscale')}</div>
     <div class="grid g3">${f('residenza', 'Residente a', 'Città (prov.)')}${f('indirizzo', 'Indirizzo', 'Via/piazza e numero')}<span></span></div></section>`;
 }
 function ctrCard(b) {
   const T = ctrTpls();
-  if (!T.length) return `<div class="sumcard"><div class="mut" style="margin-bottom:6px">Contratto</div><div class="mut" style="font-size:12px">Per usarlo crea un contratto nella sezione <b>Contratti</b> del menu.</div></div>`;
+  if (!T.length) return `<div class="sumcard" data-pane="ctr"><div class="mut" style="margin-bottom:6px">Contratto</div><div class="mut" style="font-size:12px">Per usarlo crea un contratto nella sezione <b>Contratti</b> del menu.</div></div>`;
   const cur = ctrPick(b);
-  return `<div class="sumcard"><div class="mut" style="margin-bottom:6px">Contratto${ctrPaid(b) ? ' · già pagato su piattaforma' : ' · prenotazione diretta'}</div>
+  return `<div class="sumcard" data-pane="ctr"><div class="mut" style="margin-bottom:6px">Contratto${ctrPaid(b) ? ' · già pagato su piattaforma' : ' · prenotazione diretta'}</div>
     <select data-cg="tpl" style="width:100%;margin-bottom:8px">${T.map(x => `<option value="${esc(x.id)}" ${x.id === cur.id ? 'selected' : ''}>${esc(x.name || 'Senza nome')}</option>`).join('')}</select>
     <div id="ctrok" style="margin-bottom:8px;font-size:12px"></div>
     <div class="row"><button type="button" class="sm pri" data-cb="print" title="Stampa il contratto con i dati inseriti">Stampa contratto</button></div>

@@ -604,6 +604,20 @@ function vPreventivi(top, view) {
 }
 
 /* ---------- finestra prenotazione ---------- */
+/* Scheda avanzata: Soggiorno / Messaggio / Ricevuta / Contratto */
+function bkTabs(dlg) {
+  const main = dlg.querySelector('.bk-main'), side = dlg.querySelector('.bk-side'), msg = dlg.querySelector('#bmsg');
+  if (!main || !side || !msg) return;
+  [...dlg.querySelectorAll('[data-pane]')].forEach(el => { if (el.closest('.bk-side')) main.appendChild(el); });
+  [...main.children].forEach(el => { if (!el.dataset.pane) el.dataset.pane = 'sog'; });
+  const T = [['sog', 'Soggiorno'], ['msg', 'Messaggio'], ['rcp', 'Ricevuta'], ['ctr', 'Contratto']].filter(([k]) => main.querySelector(`[data-pane="${k}"]`));
+  const bar = document.createElement('div'); bar.className = 'bk-tabs';
+  bar.innerHTML = T.map(([k, l]) => `<button type="button" data-bktab="${k}">${l}</button>`).join('');
+  msg.after(bar);
+  const show = k => { UI.bkTab = k; bar.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.bktab === k)); [...main.children].forEach(el => { el.style.display = el.dataset.pane === k ? '' : 'none'; }); };
+  bar.addEventListener('click', e => { const x = e.target.closest('[data-bktab]'); if (x) show(x.dataset.bktab); });
+  show(T.some(([k]) => k === UI.bkTab) ? UI.bkTab : 'sog');
+}
 function openBooking(id, pre) {
   const isNew = !id;
   const b = id ? S.bookings.find(x => x.id === id) : Object.assign({ id: uid(), unitId: (S.units.find(u => u.active) || S.units[0]).id, in: '', out: '', source: 'direct', status: 'confirmed', guest: '', phone: '', email: '', guests: 2, total: '', deposit: '', depositPaid: false, balancePaid: false, blocked: false, ciDone: false, coDone: false, cleanDone: false, docsDone: false, notes: '' }, pre || {});
@@ -634,11 +648,12 @@ function openBooking(id, pre) {
       <label class="f" style="margin-top:10px"><span>Note</span><textarea name="notes" rows="3">${esc(b.notes)}</textarea></label></section>
   </div><aside class="bk-side"><div class="sumcard"><div class="mut">Notti</div><div class="big" id="sn">—</div></div>
     <div class="sumcard"><div class="row"><span class="mut sp">Totale</span><b id="st">—</b></div><div class="row"><span class="mut sp">Acconto</span><b id="sd">—</b></div><div class="row"><span class="mut sp">Da incassare</span><b id="ss" style="color:var(--amber)">—</b></div></div>
-    ${isNew ? '' : `<div class="sumcard"><div class="mut" style="margin-bottom:6px">Messaggio</div><select id="tplsel" style="width:100%;margin-bottom:8px">${tplKeys().map(([k]) => `<option value="${k}">${esc(tplName(k))}</option>`).join('')}</select><textarea id="wapv" rows="6" style="width:100%;margin-bottom:8px;font-size:12px" title="Puoi modificare il testo prima di inviarlo"></textarea><div class="row" style="gap:6px">${CHANNELS.map(([c, l, i]) => `<button type="button" class="sm chb ${c}" data-ch="${c}" title="Invia con ${l}">${i}<span>${l}</span></button>`).join('')}<button type="button" class="sm" id="cpbtn" title="Copia il testo negli appunti">Copia testo</button></div></div>`}
+    ${isNew ? '' : `<div class="sumcard" data-pane="msg"><div class="mut" style="margin-bottom:6px">Messaggio</div><select id="tplsel" style="width:100%;margin-bottom:8px">${tplKeys().map(([k]) => `<option value="${k}">${esc(tplName(k))}</option>`).join('')}</select><textarea id="wapv" rows="6" style="width:100%;margin-bottom:8px;font-size:12px" title="Puoi modificare il testo prima di inviarlo"></textarea><div class="row" style="gap:6px">${CHANNELS.map(([c, l, i]) => `<button type="button" class="sm chb ${c}" data-ch="${c}" title="Invia con ${l}">${i}<span>${l}</span></button>`).join('')}<button type="button" class="sm" id="cpbtn" title="Copia il testo negli appunti">Copia testo</button></div></div>`}
     ${isNew || b.source === 'block' ? '' : ctrCard(b)}
-    ${isNew || ical || b.source === 'block' || b.source === 'booking' ? '' : `<div class="sumcard"><div class="mut" style="margin-bottom:6px">Ricevuta${b.receiptNo ? ' n. ' + esc(b.receiptNo) : ''}</div><div class="row"><button type="button" class="sm" id="rcpbtn">Crea ricevuta (PDF)</button></div><div class="mut" id="rcpmsg" style="font-size:12px;margin-top:6px">Si crea dai pagamenti segnati come ricevuti.</div></div>`}
+    ${isNew || ical || b.source === 'block' || b.source === 'booking' ? '' : `<div class="sumcard" data-pane="rcp"><div class="mut" style="margin-bottom:6px">Ricevuta${b.receiptNo ? ' n. ' + esc(b.receiptNo) : ''}</div><div class="row"><button type="button" class="sm" id="rcpbtn">Crea ricevuta (PDF)</button></div><div class="mut" id="rcpmsg" style="font-size:12px;margin-top:6px">Si crea dai pagamenti segnati come ricevuti.</div></div>`}
   </aside></div></div><div class="ft">${isNew || ical ? '' : '<button type="button" class="dng" id="delb" style="margin-right:auto">Elimina</button>'}<button type="button" id="cancelb">Chiudi</button><button type="submit" class="pri" id="saveb" value="ok">Salva</button></div></form>`;
   const f = dlg.querySelector('#bf');
+  if (!isNew && b.source !== 'block') bkTabs(dlg);
   const read = () => { const fd_ = new FormData(f), o = {}; for (const [k, v] of fd_.entries()) o[k] = v; ['depositPaid', 'balancePaid', 'blocked', 'docsDone', 'ciDone', 'coDone', 'cleanDone'].forEach(k => { if (f.elements[k]) o[k] = f.elements[k].checked; }); return o; };
   const upd = () => {
     const o = read(), u = unitOf(o.unitId || b.unitId), set = (id, v) => { const x = document.getElementById(id); if (x) x.textContent = v; };
