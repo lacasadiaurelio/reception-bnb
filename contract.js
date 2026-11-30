@@ -67,14 +67,21 @@ function ctrVals(b) {
 const ctrFill = (text, v) => String(text || '').replace(/\{(\w+)\}/g, (m, k) => (k in v) ? (v[k] || '________') : m);
 
 /* ---------- Sezione Contratti (come Alloggi: elenco a sinistra, modello a destra) ---------- */
+/* Menu Contratti: storico dei contratti stampati. I modelli si gestiscono in Impostazioni › Contratti. */
 function vContratti(top, view) {
+  top.innerHTML = '<h2>Contratti</h2><button class="pri" data-ct="mkdoc" title="Scegli una prenotazione, completa i dati dell ospite e stampa">+ Crea contratto</button>';
+  const L = (S.contractLog || []).slice().sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+  view.innerHTML = `<div class="card"><h3>Contratti rilasciati</h3><table><tr><th>Data</th><th>Ospite</th><th>Alloggio</th><th>Periodo</th><th>Modello</th><th></th></tr>${L.map(c => `<tr><td>${itDate((c.at || '').slice(0, 10))}</td><td>${esc(c.guest || '—')}</td><td>${esc((unitOf(c.unitId) || {}).name || '')}</td><td>${c.in ? itDate(c.in) + ' → ' + itDate(c.out) : ''}</td><td>${esc(c.name || '')}</td><td>${S.bookings.some(b => b.id === c.bookingId) ? `<button class="sm" data-ct="reopen" data-id="${c.bookingId}">Riapri</button> ` : ''}<button class="sm dng" data-ct="logdel" data-id="${c.id}">Elimina</button></td></tr>`).join('') || '<tr><td colspan="6" class="mut">Nessun contratto stampato. Usa "+ Crea contratto", scegli la prenotazione e stampa. I modelli si preparano in Impostazioni › Contratti.</td></tr>'}</table></div>`;
+}
+/* Impostazioni › Contratti: modelli di contratto */
+function ctrEditorHtml() {
   const T = ctrTpls();
-  top.innerHTML = '<h2>Contratti</h2><button data-act="savenow" title="Le modifiche si salvano anche da sole mentre scrivi">Salva</button><button data-ct="importnew" title="Carica un contratto da un file: Word, PDF, ODT, RTF, testo">Importa da file…</button><button data-ct="add">+ Nuovo contratto</button><button class="pri" data-ct="mkdoc" title="Scegli una prenotazione, completa i dati dell ospite e stampa">Contratto per un ospite</button>';
   if (UI.ctpl == null || !T[UI.ctpl]) UI.ctpl = 0;
   const i = UI.ctpl, t = T[i];
-  const list = T.map((x, k) => `<a class="alj ${k === i ? 'on' : ''}" data-ct="sel" data-i="${k}"><b>${esc(x.name || 'Senza nome')}</b><span class="albot"><small>${x.text ? (x.text.length > 1000 ? Math.round(x.text.length / 100) / 10 + 'k caratteri' : x.text.length + ' caratteri') : 'Testo vuoto'}</small></span></a>`).join('');
-  const intro = `<div class="card"><h3>Contratti di locazione</h3><p class="mut" style="margin:0">Crea un contratto per ogni tipo di locazione e incolla il testo. Nel testo scrivi i <b>campi</b> tra graffe, come <b>{nome}</b> o <b>{dal}</b>: dalla scheda di una prenotazione il programma li riempie e puoi stamparlo, o salvarlo in PDF, e farlo firmare in alloggio. Il testo resta <b>solo su questo PC</b>, non passa da internet e non si sincronizza con gli altri PC.</p></div>`;
-  if (!t) { view.innerHTML = `<div class="alsplit"><div class="alside"><div class="card" style="padding:8px"><p class="mut" style="margin:8px">Nessun contratto.</p></div></div><div class="stack">${intro}<div class="card"><p class="mut" style="margin-top:0">Non hai ancora nessun contratto.</p><button class="pri" data-ct="importnew">Importa da file…</button> <button data-ct="add">+ Crea il primo contratto</button></div></div></div>`; return; }
+  const list = T.map((x, k) => `<button type="button" class="sm ${k === i ? 'pri' : ''}" data-ct="sel" data-i="${k}">${esc(x.name || 'Senza nome')}</button>`).join(' ');
+  const intro = `<div class="card"><h3>Modelli di contratto</h3><p class="mut" style="margin-top:0">Crea un modello per ogni tipo di locazione e incolla il testo. Nel testo scrivi i <b>campi</b> tra graffe, come <b>{nome}</b> o <b>{dal}</b>: dal menu Contratti il programma li riempie con i dati della prenotazione e puoi stamparlo. I modelli restano <b>solo su questo PC</b>, non passano da internet e non si sincronizzano con gli altri PC.</p>
+    <div class="row" style="gap:6px;flex-wrap:wrap">${list}<button type="button" class="sm" data-ct="add">+ Nuovo modello</button><button type="button" class="sm" data-ct="importnew" title="Carica un contratto da un file: Word, PDF, ODT, RTF, testo">Importa da file…</button></div></div>`;
+  if (!t) return intro + `<div class="card"><p class="mut" style="margin:0">Non hai ancora nessun modello: importane uno da file oppure creane uno nuovo.</p></div>`;
   const toks = CTR_TOKENS.map(([k, l]) => `<button class="sm" type="button" data-ct="tok" data-k="${k}" title="${esc(l)}">{${k}}</button>`).join(' ');
   const miss = ctrMissing(t.text);
   const body = `<div class="card"><h3>Dati del contratto</h3>
@@ -87,7 +94,7 @@ function vContratti(top, view) {
       <p class="mut" style="margin:10px 0 4px">Inserisci un campo dove si trova il cursore:</p><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${toks}</div>
       <div class="row"><button data-ct="recog">Riconosci i campi dalle righe vuote</button><button data-ct="prev">Mostra un esempio</button></div>
       <div id="ctrprev" class="mut" style="white-space:pre-wrap;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px;max-height:320px;overflow:auto" hidden></div></div>`;
-  view.innerHTML = `<div class="alsplit"><div class="alside"><div class="card" style="padding:8px">${list}</div></div><div class="stack">${intro}${body}</div></div>`;
+  return intro + body;
 }
 const SAMPLE = { nome: 'Mario Rossi', nascita_luogo: 'Milano (MI)', nascita_data: '01/02/1980', residenza: 'Torino (TO)', indirizzo: 'Via Esempio 1', cf: 'RSSMRA80B01F205X', dal: '10/07/2027', al: '17/07/2027', totale: '700,00', acconto: '210,00', acconto_data: '15/06/2027', saldo: '490,00', data: '01/07/2027' };
 
@@ -96,6 +103,8 @@ document.addEventListener('click', async e => {
   const k = b.dataset.ct, T = ctrTpls(), t = T[UI.ctpl || 0];
   if (k === 'add') { T.push({ id: 't' + uid(), name: 'Contratto ' + (T.length + 1), text: '' }); UI.ctpl = T.length - 1; save(); render(); }
   else if (k === 'mkdoc') ctrOpen();
+  else if (k === 'reopen') ctrOpen(b.dataset.id);
+  else if (k === 'logdel') { if (confirm('Togliere questo contratto dall\'elenco?')) { S.contractLog = (S.contractLog || []).filter(x => x.id !== b.dataset.id); save(); render(); } }
   else if (k === 'importnew') {
     const r = await api.importDoc(); if (!r) return;
     if (r.error) { alert('Non riesco a leggere il file: ' + r.error); return; }
@@ -188,7 +197,9 @@ function ctrBind(dlg, b, read) {
       document.body.appendChild(pv); pv.showModal();
       const go = await new Promise(res => { pv.addEventListener('click', ev => { const x = ev.target.closest('[data-x]'); if (x) res(x.dataset.x === 'ok'); }); pv.addEventListener('close', () => res(false)); });
       pv.close(); pv.remove(); if (!go) return;
-      const r = await api.printHtml(h); msg(r && r.ok ? 'Contratto inviato alla stampante.' : (r && r.reason && r.reason !== 'cancelled' && r.reason !== 'Print job canceled' ? 'Stampa non riuscita: ' + r.reason : 'Stampa annullata.'));
+      const r = await api.printHtml(h);
+      if (r && r.ok) { (S.contractLog = S.contractLog || []).push({ id: 'cl' + uid(), at: new Date().toISOString(), bookingId: b.id, guest: b.guest || '', unitId: b.unitId, in: b.in, out: b.out, name: t.name || '' }); save(); if (UI.view === 'contratti') render(); }
+      msg(r && r.ok ? 'Contratto inviato alla stampante.' : (r && r.reason && r.reason !== 'cancelled' && r.reason !== 'Print job canceled' ? 'Stampa non riuscita: ' + r.reason : 'Stampa annullata.'));
     }
   }));
 }
