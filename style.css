@@ -229,3 +229,5 @@ table.cal td.selstart{outline:2px solid #f59e0b;outline-offset:-2px;background:r
 /* Calendario: nome dell'alloggio ben visibile */
 .mcard>h3{font-size:20px;font-weight:700;letter-spacing:.01em;text-transform:none;color:var(--ink);padding-left:12px;margin-bottom:14px;border-left:4px solid var(--acc);line-height:1.15}
 #side a.updbtn+.foot{margin-top:0}
+
+.chb{display:inline-flex;align-items:center;gap:6px}.chb svg{flex:none}.chb.whatsapp{border-color:rgba(37,211,102,.5);color:#6ee7a0}.chb.telegram{border-color:rgba(56,189,248,.5);color:#7dd3fc}.chb.email{border-color:rgba(251,191,36,.5);color:#fcd34d}.chb:hover{background:rgba(255,255,255,.08)}
