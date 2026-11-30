@@ -39,6 +39,7 @@ function ctrRecognise(t) {
     [new RegExp('(bonifico\\s+del\\s*)' + U), '$1{acconto_data}'],
     [new RegExp('(saldo\\s+di\\s*€\\s*)' + U), '$1{saldo}'],
     [new RegExp('(li\\s*)' + U + '\\s*$', 'm'), '$1{data}'],
+    [new RegExp('\\b(dal)\\s*' + U + '\\s*(al)\\s*' + U, 'i'), '$1 {dal} $2 {al}'],
     [/\bdalal\b/i, 'dal {dal} al {al}']
   ];
   R.forEach(([re, to]) => { t = t.replace(re, to); });
@@ -68,12 +69,12 @@ const ctrFill = (text, v) => String(text || '').replace(/\{(\w+)\}/g, (m, k) => 
 /* ---------- Sezione Contratti (come Alloggi: elenco a sinistra, modello a destra) ---------- */
 function vContratti(top, view) {
   const T = ctrTpls();
-  top.innerHTML = '<h2>Contratti</h2><button data-act="savenow" title="Le modifiche si salvano anche da sole mentre scrivi">Salva</button><button class="pri" data-ct="add">+ Nuovo contratto</button>';
+  top.innerHTML = '<h2>Contratti</h2><button data-act="savenow" title="Le modifiche si salvano anche da sole mentre scrivi">Salva</button><button data-ct="importnew" title="Carica un contratto da un file: Word, PDF, ODT, RTF, testo">Importa da file…</button><button class="pri" data-ct="add">+ Nuovo contratto</button>';
   if (UI.ctpl == null || !T[UI.ctpl]) UI.ctpl = 0;
   const i = UI.ctpl, t = T[i];
   const list = T.map((x, k) => `<a class="alj ${k === i ? 'on' : ''}" data-ct="sel" data-i="${k}"><b>${esc(x.name || 'Senza nome')}</b><span class="albot"><small>${x.text ? (x.text.length > 1000 ? Math.round(x.text.length / 100) / 10 + 'k caratteri' : x.text.length + ' caratteri') : 'Testo vuoto'}</small></span></a>`).join('');
   const intro = `<div class="card"><h3>Contratti di locazione</h3><p class="mut" style="margin:0">Crea un contratto per ogni tipo di locazione e incolla il testo. Nel testo scrivi i <b>campi</b> tra graffe, come <b>{nome}</b> o <b>{dal}</b>: dalla scheda di una prenotazione il programma li riempie e puoi stamparlo, o salvarlo in PDF, e farlo firmare in alloggio. Il testo resta <b>solo su questo PC</b>, non va su Google e non si sincronizza.</p></div>`;
-  if (!t) { view.innerHTML = `<div class="alsplit"><div class="alside"><div class="card" style="padding:8px"><p class="mut" style="margin:8px">Nessun contratto.</p></div></div><div class="stack">${intro}<div class="card"><p class="mut" style="margin-top:0">Non hai ancora nessun contratto.</p><button class="pri" data-ct="add">+ Crea il primo contratto</button></div></div></div>`; return; }
+  if (!t) { view.innerHTML = `<div class="alsplit"><div class="alside"><div class="card" style="padding:8px"><p class="mut" style="margin:8px">Nessun contratto.</p></div></div><div class="stack">${intro}<div class="card"><p class="mut" style="margin-top:0">Non hai ancora nessun contratto.</p><button class="pri" data-ct="importnew">Importa da file…</button> <button data-ct="add">+ Crea il primo contratto</button></div></div></div>`; return; }
   const toks = CTR_TOKENS.map(([k, l]) => `<button class="sm" type="button" data-ct="tok" data-k="${k}" title="${esc(l)}">{${k}}</button>`).join(' ');
   const miss = ctrMissing(t.text);
   const body = `<div class="card"><h3>Dati del contratto</h3>
@@ -94,6 +95,12 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-ct]'); if (!b) return; e.preventDefault();
   const k = b.dataset.ct, T = ctrTpls(), t = T[UI.ctpl || 0];
   if (k === 'add') { T.push({ id: 't' + uid(), name: 'Contratto ' + (T.length + 1), text: '' }); UI.ctpl = T.length - 1; save(); render(); }
+  else if (k === 'importnew') {
+    const r = await api.importDoc(); if (!r) return;
+    if (r.error) { alert('Non riesco a leggere il file: ' + r.error); return; }
+    const miss0 = r.name.replace(/\.\w+$/, '');
+    T.push({ id: 't' + uid(), name: miss0 || 'Contratto ' + (T.length + 1), text: ctrRecognise(r.text) }); UI.ctpl = T.length - 1; save(); render(); toast('Contratto importato: controlla i campi e scegli "Si usa per"');
+  }
   else if (k === 'sel') { UI.ctpl = +b.dataset.i; render(); }
   else if (!t) return;
   else if (k === 'del') { if (confirm('Elimino il contratto «' + (t.name || 'senza nome') + '»? Le prenotazioni non cambiano.')) { T.splice(UI.ctpl, 1); UI.ctpl = 0; save(); render(); } }
