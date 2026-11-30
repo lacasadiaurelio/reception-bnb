@@ -27,6 +27,10 @@ const DEFAULT_TPL = {
   saluto: 'Ciao {nome}, grazie per aver scelto di soggiornare da noi! Speriamo che il soggiorno sia piaciuto: ti aspettiamo la prossima volta.'
 };
 
+function defaultRcp() {
+  return { title: 'Ricevuta', numLabel: 'N.', fromLabel: 'Ricevuto da', descLabel: 'Descrizione', amountLabel: 'Importo', footer: 'Ricevuta di pagamento generica, documento non fiscale. L\'eventuale marca da bollo è a cura del cliente.', showCir: true, showStay: true, showContacts: true,
+    causali: ['Pagamento soggiorno', 'Acconto soggiorno', 'Saldo soggiorno'].map(t => ({ id: 'q' + Math.random().toString(36).slice(2, 7), t })) };
+}
 function defaultState() {
   const units = [];
   for (let i = 1; i <= 1; i++) units.push({ id: 'u' + i, name: 'Alloggio ' + i, tipo: 'Appartamento', active: true, cin: '', cir: '', feedUrl: '', price: 0, incl: 2, extra: 0, listino: [], seasons: '', matr: '', sing: '', description: '', videos: '', photos: [] });
@@ -496,8 +500,18 @@ function vImpostazioni(top, view) {
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${WTOK.map(([t, d]) => `<button type="button" class="sm" data-wa="tok" data-k="${t}" title="${esc(d)}">{${t}}</button>`).join('')}</div>
       <div class="row"><button type="button" class="sm" data-wa="prev">Mostra un esempio</button>${DEFAULT_TPL[k] ? '<button type="button" class="sm" data-wa="reset" title="Rimette il testo di esempio del programma">Ripristina il testo di esempio</button>' : ''}<button type="button" class="sm dng" data-wa="del">Elimina questo messaggio</button></div>
       <div class="mut" data-wa-pv style="white-space:pre-wrap;margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:10px" hidden></div></div>`).join('');
+  const R = S.settings.rcp, chk = (k, l) => `<label class="feedon"><input type="checkbox" data-path="settings.rcp.${k}" ${R[k] ? 'checked' : ''}> ${l}</label>`;
+  const rcp = `<div class="card"><h3>Ricevute</h3><p class="mut" style="margin-top:0">Personalizza il documento che rilasci all'ospite: titoli, diciture e cosa mostrare. Le modifiche valgono per le ricevute che crei o riapri da ora.</p>
+    <div class="grid g3">${inp('settings.rcp.title', 'Titolo del documento')}${inp('settings.rcp.numLabel', 'Dicitura del numero')}${inp('settings.rcp.fromLabel', 'Dicitura «ricevuto da»')}</div>
+    <div class="grid g3">${inp('settings.rcp.descLabel', 'Intestazione colonna descrizione')}${inp('settings.rcp.amountLabel', 'Intestazione colonna importo')}<span></span></div>
+    ${area('settings.rcp.footer', 'Nota in fondo (vuota = nessuna nota)', 3)}
+    <div class="row" style="gap:18px;margin:8px 0">${chk('showStay', 'Mostra alloggio e periodo')}${chk('showCir', 'Mostra CIR / CIN')}${chk('showContacts', 'Mostra i contatti')}</div>
+    <div class="row"><button type="button" class="sm" data-act="rcprev">Mostra un esempio</button></div></div>
+    <div class="card"><h3>Causali</h3><p class="mut" style="margin-top:0">Le voci tra cui scegli quando crei una ricevuta (la prima è quella proposta). Puoi anche scrivere una causale diversa al momento.</p>
+    <div class="row" style="margin-bottom:10px"><button type="button" class="pri sm" data-act="rcadd">+ Nuova causale</button></div>
+    ${R.causali.map((c, i) => `<div class="row" style="margin-bottom:8px;align-items:center"><div style="flex:1"><input type="text" data-path="settings.rcp.causali.${i}.t" value="${esc(c.t)}" style="width:100%"></div><button type="button" class="sm dng" data-act="rcdel" data-i="${i}">Elimina</button></div>`).join('')}</div>`;
   const syn = syncCard() + syProt();
-  const SEC = [['att', 'Dati dell\'attività', 'Nome, contatti, logo', att], ['msg', 'Messaggi', 'WhatsApp, Telegram, email', msg], ['lnk', 'Collegamenti', 'Alloggiati, Questura, tassa di soggiorno', lks], ['bkp', 'Backup dei dati', s.backupDir ? 'Attivo' : 'Non ancora attivo', bkp], ['syn', 'Sincronizzazione', syCfg() ? (SYNC.st === 'err' ? 'Attiva · problema' : SYNC.st === 'none' ? 'Attiva · in attesa degli altri PC' : 'Attiva · stessa rete Wi-Fi') : 'Più PC · facoltativa', syn], ['upd', 'Aggiornamenti', 'Versione ' + APPVER, upd]];
+  const SEC = [['att', 'Dati dell\'attività', 'Nome, contatti, logo', att], ['msg', 'Messaggi', 'WhatsApp, Telegram, email', msg], ['rcp', 'Ricevute', 'Diciture e causali', rcp], ['lnk', 'Collegamenti', 'Alloggiati, Questura, tassa di soggiorno', lks], ['bkp', 'Backup dei dati', s.backupDir ? 'Attivo' : 'Non ancora attivo', bkp], ['syn', 'Sincronizzazione', syCfg() ? (SYNC.st === 'err' ? 'Attiva · problema' : SYNC.st === 'none' ? 'Attiva · in attesa degli altri PC' : 'Attiva · stessa rete Wi-Fi') : 'Più PC · facoltativa', syn], ['upd', 'Aggiornamenti', 'Versione ' + APPVER, upd]];
   if (!SEC.some(x => x[0] === UI.setsec)) UI.setsec = 'att';
   const cur = SEC.find(x => x[0] === UI.setsec);
   view.innerHTML = `<div class="alsplit"><div class="alside">${SEC.map(x => `<a class="alj ${x[0] === UI.setsec ? 'on' : ''}" data-ssel="${x[0]}"><b>${x[1]}</b><small>${esc(x[2])}</small></a>`).join('')}</div><div class="stack">${cur[3]}</div></div>`;
@@ -550,7 +564,7 @@ function legacyPaid(b) {
   return (b.depositPaid && dep > 0 ? dep : 0) + (b.balancePaid ? Math.max(0, tot - (b.depositPaid ? dep : 0)) : 0);
 }
 function receiptHtml(r) {
-  const u = unitOf(r.unitId) || {}, B = S.settings.brand || {}, b = r, paid = Number(r.amount) || 0;
+  const u = unitOf(r.unitId) || {}, B = S.settings.brand || {}, R = Object.assign(defaultRcp(), S.settings.rcp || {}), b = r, paid = Number(r.amount) || 0;
   return `<!doctype html><html><head><meta charset="utf-8"><style>
   body{font:13px/1.5 "Segoe UI",Arial,sans-serif;color:#1b2a33;margin:0;padding:28px 34px}
   .hd{display:flex;align-items:center;gap:16px;border-bottom:3px solid #0e3b4f;padding-bottom:12px;margin-bottom:18px}.hd img{height:56px}
@@ -558,13 +572,13 @@ function receiptHtml(r) {
   .mut{color:#667985}table{border-collapse:collapse;width:100%}td,th{padding:6px 8px;border-bottom:1px solid #dde5ea;text-align:left}th{background:#eef3f6;font-size:12px}
   .r{text-align:right}.tot td{font-weight:700;font-size:15px;border-top:2px solid #0e3b4f}.box{background:#f4f8fa;border-radius:8px;padding:10px 14px}
   </style></head><body>
-  <div class="hd">${B.logo ? `<img src="${B.logo}">` : ''}<div><h1>${esc(B.name || '')}</h1><div class="mut">${esc(B.address || '')}${B.site ? ' · ' + esc(B.site) : ''}</div></div><div style="margin-left:auto;text-align:right"><b>RICEVUTA N. ${esc(r.no || '')}</b><br><span class="mut">del ${itDate(r.date || todayStr())}</span></div></div>
-  <div class="box">Ricevuto da <b>${esc(b.guest || 'ospite')}</b></div>
-  <table style="margin-top:16px"><tr><th>Descrizione</th><th class="r">Importo</th></tr>
-  <tr class="tot"><td>${esc(r.note || 'Pagamento soggiorno')}${r.in && r.out ? `<div class="mut" style="font-weight:400;font-size:12px">${esc(u.name || '')} · ${itDate(r.in)} → ${itDate(r.out)}</div>` : ''}</td><td class="r">${eur(paid)}</td></tr></table>
-  ${u.cir || u.cin ? `<p class="mut" style="margin-top:14px">${u.cir ? 'CIR ' + esc(u.cir) : ''}${u.cir && u.cin ? ' · ' : ''}${u.cin ? 'CIN ' + esc(u.cin) : ''}</p>` : ''}
-  <p class="mut" style="margin-top:22px">Ricevuta di pagamento generica, documento non fiscale. L'eventuale marca da bollo è a cura del cliente.</p>
-  <h2>Contatti</h2><div>${esc(B.name || '')}${B.phone ? ' · ' + esc(B.phone) : ''}${B.email ? ' · ' + esc(B.email) : ''}</div></body></html>`;
+  <div class="hd">${B.logo ? `<img src="${B.logo}">` : ''}<div><h1>${esc(B.name || '')}</h1><div class="mut">${esc(B.address || '')}${B.site ? ' · ' + esc(B.site) : ''}</div></div><div style="margin-left:auto;text-align:right"><b style="text-transform:uppercase">${esc(R.title)} ${esc(R.numLabel)} ${esc(r.no || '')}</b><br><span class="mut">del ${itDate(r.date || todayStr())}</span></div></div>
+  <div class="box">${esc(R.fromLabel)} <b>${esc(b.guest || 'ospite')}</b></div>
+  <table style="margin-top:16px"><tr><th>${esc(R.descLabel)}</th><th class="r">${esc(R.amountLabel)}</th></tr>
+  <tr class="tot"><td>${esc(r.note || 'Pagamento soggiorno')}${R.showStay && r.in && r.out ? `<div class="mut" style="font-weight:400;font-size:12px">${esc(u.name || '')} · ${itDate(r.in)} → ${itDate(r.out)}</div>` : ''}</td><td class="r">${eur(paid)}</td></tr></table>
+  ${R.showCir && (u.cir || u.cin) ? `<p class="mut" style="margin-top:14px">${u.cir ? 'CIR ' + esc(u.cir) : ''}${u.cir && u.cin ? ' · ' : ''}${u.cin ? 'CIN ' + esc(u.cin) : ''}</p>` : ''}
+  ${R.footer ? `<p class="mut" style="margin-top:22px">${esc(R.footer)}</p>` : ''}
+  ${R.showContacts ? `<h2>Contatti</h2><div>${esc(B.name || '')}${B.phone ? ' · ' + esc(B.phone) : ''}${B.email ? ' · ' + esc(B.email) : ''}</div>` : ''}</body></html>`;
 }
 function nextReceiptNo() { // numero progressivo per anno
   const y = todayStr().slice(0, 4);
@@ -595,7 +609,7 @@ function openReceipt(bid) {
   dlg.innerHTML = `<form method="dialog" id="rf"><div class="h">Crea ricevuta</div><div class="b"><div id="rmsg"></div>
   <label class="f"><span>Prenotazione</span><select name="b" style="width:100%">${L.map(b => `<option value="${b.id}" ${b.id === cur.id ? 'selected' : ''}>${esc(lbl(b))}</option>`).join('')}</select></label>
   <div class="grid g2"><label class="f"><span>Data</span><input type="date" name="date" value="${todayStr()}" style="width:100%"></label><label class="f"><span>Importo € <small id="rhint" class="mut"></small></span><input type="number" step="0.01" min="0" name="amount" style="width:100%"></label></div>
-  <label class="f"><span>Causale</span><input name="note" value="Pagamento soggiorno" style="width:100%"></label>
+  <label class="f"><span>Causale <small class="mut">(le voci si preparano in Impostazioni › Ricevute)</small></span><input name="note" list="rcl" value="${esc(((S.settings.rcp.causali || [])[0] || {}).t || '')}" style="width:100%"><datalist id="rcl">${(S.settings.rcp.causali || []).map(c => `<option value="${esc(c.t)}">`).join('')}</datalist></label>
   <div class="mut">Documento generico di pagamento, non fiscale. Il numero progressivo è ${nextReceiptNo()}.</div></div>
   <div class="ft"><button type="button" id="rcan">Chiudi</button><button type="submit" class="pri">Crea e salva PDF</button></div></form>`;
   const f = dlg.querySelector('#rf'), pre = () => { const b = S.bookings.find(x => x.id === f.elements.b.value) || cur, p = legacyPaid(b), t = Number(b.total) || 0; f.elements.amount.value = p > 0 ? p : (t || ''); dlg.querySelector('#rhint').textContent = t ? '(totale soggiorno ' + eur(t) + ')' : ''; };
@@ -606,7 +620,7 @@ function openReceipt(bid) {
     const b = S.bookings.find(x => x.id === f.elements.b.value), amt = Number(f.elements.amount.value), m = dlg.querySelector('#rmsg');
     if (!b) return;
     if (!(amt > 0)) { m.innerHTML = '<div class="warn">Inserisci l\'importo della ricevuta.</div>'; return; }
-    const r = { id: 'rc' + uid(), no: nextReceiptNo(), date: f.elements.date.value || todayStr(), bookingId: b.id, guest: b.guest || '', unitId: b.unitId, in: b.in, out: b.out, amount: amt, note: f.elements.note.value.trim() || 'Pagamento soggiorno' };
+    const r = { id: 'rc' + uid(), no: nextReceiptNo(), date: f.elements.date.value || todayStr(), bookingId: b.id, guest: b.guest || '', unitId: b.unitId, in: b.in, out: b.out, amount: amt, note: f.elements.note.value.trim() };
     S.receipts.push(r); save(); dlg.close(); UI.view = 'ricevute'; render();
     const p = await rcPdf(r); toast(p ? 'Ricevuta ' + r.no + ' salvata' : 'Ricevuta ' + r.no + ' creata');
   };
@@ -789,6 +803,9 @@ document.addEventListener('click', async e => {
   if (d.nd !== undefined) { notifOff([d.nd]); return; }
   if (d.act === 'notifclear') { notifOff(notifiche().map(x => x.k)); return; }
   if (d.act === 'linkdone') { linkDone(d.id); return; }
+  if (d.act === 'rcadd') { S.settings.rcp.causali.push({ id: 'q' + uid(), t: '' }); save(true); render(); return; }
+  if (d.act === 'rcdel') { const c = S.settings.rcp.causali[+d.i]; if (c && S.settings.rcp.causali.length > 1 && confirm('Elimino la causale «' + (c.t || 'vuota') + '»?')) { S.settings.rcp.causali.splice(+d.i, 1); save(true); render(); } else if (c && S.settings.rcp.causali.length <= 1) toast('Ne serve almeno una.'); return; }
+  if (d.act === 'rcprev') { const pv = document.createElement('dialog'); pv.style.width = 'min(860px,95vw)'; const u = S.units[0] || {}; pv.innerHTML = '<div class="h">Esempio di ricevuta</div><div class="b"><iframe class="pv" sandbox="" style="height:64vh" srcdoc="' + esc(receiptHtml({ no: nextReceiptNo(), date: todayStr(), guest: 'Mario Rossi', unitId: u.id, in: todayStr(), out: addDays(todayStr(), 3), amount: 150, note: S.settings.rcp.causali[0].t })) + '"></iframe></div><div class="ft"><button type="button">Chiudi</button></div>'; document.body.appendChild(pv); pv.showModal(); pv.querySelector('button').onclick = () => { pv.close(); pv.remove(); }; return; }
   if (d.act === 'linkadd') { (S.settings.links = S.settings.links || []).push(newLink('', '')); save(true); render(); toast('Collegamento aggiunto in fondo'); return; }
   if (d.act === 'linkdel') { const x = (S.settings.links || [])[+d.i]; if (x && confirm('Elimino il collegamento «' + (x.name || 'senza nome') + '»?')) { S.settings.links.splice(+d.i, 1); save(true); render(); } return; }
   if (d.act === 'addcal') { const u = S.units[Number(d.unit)]; ensureCals(u).push({ id: 'c' + uid(), name: '', url: '', on: true, color: ['#8b5cf6', '#f59e0b', '#14b8a6', '#ec4899', '#84cc16'][u.cals.length % 5] }); save(); return render(); }
@@ -1160,7 +1177,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.sel && 
   { const td = Number(S.settings.taxDay); if (td >= 1 && td <= 31) { const x = S.settings.links[2]; if (x && !x.rem.on && !x.rem.date) { const t = todayStr(), Y = +t.slice(0, 4), M = +t.slice(5, 7); let d = Y + '-' + p2(M) + '-' + p2(Math.min(td, new Date(Y, M, 0).getDate())); if ((S.settings.notifOff || {})['tax:' + t.slice(0, 7)]) { const m2 = M === 12 ? 1 : M + 1, y2 = M === 12 ? Y + 1 : Y; d = y2 + '-' + p2(m2) + '-' + p2(Math.min(td, new Date(y2, m2, 0).getDate())); } x.rem = { on: true, date: d, time: '09:00', repeat: 'month' }; } S.settings.taxDay = ''; } }
   S.bookings.forEach(b => { if (b.source === 'whatsapp') b.source = 'direct'; });
   S.units.forEach(u => { ensureCals(u); if (!Array.isArray(u.listino)) { u.listino = seasonsOf(u).map(s => ({ id: uid(), da: s[0], a: s[1], price: s[2], extra: '' })); u.seasons = ''; } if (u.incl == null) u.incl = 2; if (u.extra == null) u.extra = 0; });
-  S.quotes = S.quotes || []; S.expenses = S.expenses || []; S.bkAdj = S.bkAdj || []; S.receipts = S.receipts || []; S.messages = S.messages || []; S.del = S.del || []; S.sync = S.sync || {};
+  S.quotes = S.quotes || []; S.expenses = S.expenses || []; S.bkAdj = S.bkAdj || []; S.receipts = S.receipts || []; S.messages = S.messages || [];
+  { const d = defaultRcp(), r = S.settings.rcp = Object.assign(d, S.settings.rcp || {}); if (!Array.isArray(r.causali) || !r.causali.length) r.causali = d.causali; } S.del = S.del || []; S.sync = S.sync || {};
   S.bookings.forEach(b => { if (b.receiptNo && !S.receipts.some(r => r.no === b.receiptNo)) S.receipts.push({ id: 'rc-' + b.id, no: b.receiptNo, date: b.receiptDate || todayStr(), bookingId: b.id, guest: b.guest || '', unitId: b.unitId, in: b.in, out: b.out, amount: legacyPaid(b), note: 'Pagamento soggiorno' }); });
   S.bookings.forEach(b => { if (b.source === 'ical' && b.uid && b.id !== SyncCore.icalId(b.unitId, b.uid)) b.id = SyncCore.icalId(b.unitId, b.uid); }); // stesso id su ogni PC
   UI.snap = SyncCore.stamp(S, null);
