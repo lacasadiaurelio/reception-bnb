@@ -21,7 +21,6 @@ const MESI = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Lug
 const GS = 'LMMGVSD';
 
 const DEFAULT_TPL = {
-  conferma: 'Ciao {nome}, confermiamo la tua prenotazione ({appartamento}) dal {arrivo} al {partenza}. Totale {totale}, acconto {acconto}. Grazie!',
   completa: 'Grazie per aver scelto {attivita}, la prenotazione a nome {nomecompleto} è confermata! 🏖️\n\n{alloggio}\nArrivo: {arrivo_lungo} - check-in {orario_checkin}\nPartenza: {partenza_lunga} - check-out {orario_checkout}\n{ospiti} ospiti, {notti} notti\nCosto locazione: {totale}\n\nPer questioni organizzative sarebbe gradita la comunicazione dell\'orario di arrivo.\n\n{dotazioni}\n\nPer altre informazioni ecco i nostri contatti:\n{contatti}',
   indicazioni: 'Ciao {nome}, ti aspettiamo il {arrivo}. Appena sei in arrivo scrivimi qui su WhatsApp così ti accolgo e ti consegno le chiavi. A presto!',
   saldo: 'Ciao {nome}, ti ricordo il saldo di {saldo} per il soggiorno dal {arrivo} al {partenza}. Grazie!',
@@ -398,10 +397,10 @@ function vPrenotazioni(top, view) {
 function monthBookings(ym) { return S.bookings.filter(b => active(b) && (b.source === 'direct' || b.source === 'whatsapp') && b.in.slice(0, 7) === ym); }
 
 /* --- appartamenti / impostazioni: campi legati con data-path --- */
-const BUILTIN_TPL = [['conferma', 'Conferma prenotazione'], ['completa', 'Conferma completa'], ['indicazioni', 'Indicazioni di arrivo'], ['saldo', 'Promemoria saldo'], ['saluto', 'Saluto finale']];
+const BUILTIN_TPL = [['completa', 'Conferma prenotazione'], ['indicazioni', 'Indicazioni di arrivo'], ['saldo', 'Promemoria saldo'], ['saluto', 'Saluto finale']];
 /* elenco dei messaggi: quelli di base più quelli creati da te; si possono anche eliminare */
 function tplKeys() {
-  const st = S.settings; if (!Array.isArray(st.tplOrder)) st.tplOrder = BUILTIN_TPL.map(x => x[0]);
+  const st = S.settings; if (!Array.isArray(st.tplOrder)) st.tplOrder = BUILTIN_TPL.map(x => x[0]).concat(Object.keys(st.tpl || {}).filter(k => !BUILTIN_TPL.some(x => x[0] === k)));
   return st.tplOrder.filter(k => k in (st.tpl || {})).map(k => [k, (BUILTIN_TPL.find(x => x[0] === k) || [0, 'Nuovo messaggio'])[1]]);
 }
 const tplName = k => String(((S.settings.tplNames || {})[k]) || '').trim() || (BUILTIN_TPL.find(x => x[0] === k) || [0, 'Nuovo messaggio'])[1];
