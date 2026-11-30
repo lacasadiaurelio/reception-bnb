@@ -84,15 +84,18 @@ ipcMain.handle('chooseImage', async (e, maxW) => {
   return 'data:image/jpeg;base64,' + img.toJPEG(82).toString('base64');
 });
 
-/* sincronizzazione con Google Apps Script: solo indirizzi script.google.com/macros/s/.../exec */
-ipcMain.handle('syncCall', async (e, url, body) => {
-  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(String(url))) return { ok: false, error: 'Indirizzo non valido' };
-  try {
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: String(body), redirect: 'follow', signal: AbortSignal.timeout(90000) });
-    const text = await r.text();
-    return { ok: r.ok, status: r.status, text };
-  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
-});
+/* sincronizzazione tra PC sulla stessa rete: il programma risponde agli altri PC e inoltra la richiesta alla finestra, che ha i dati */
+const lansync = require('./lansync.js');
+const lsPend = new Map(); let lsId = 0;
+ipcMain.handle('lanSyncStart', (e, cfg) => lansync.start(cfg, (op, body, me, from) => new Promise((res, rej) => {
+  if (!win || win.isDestroyed()) return rej(new Error('programma non pronto'));
+  const id = ++lsId, t = setTimeout(() => { lsPend.delete(id); rej(new Error('timeout')); }, 60000);
+  lsPend.set(id, { res, t }); win.webContents.send('lanSyncIn', id, op, body, me, from);
+})));
+ipcMain.handle('lanSyncOut', (e, id, r) => { const p = lsPend.get(id); if (p) { clearTimeout(p.t); lsPend.delete(id); p.res(r); } return true; });
+ipcMain.handle('lanSyncStop', () => { lansync.stop(); return true; });
+ipcMain.handle('lanSyncScan', () => lansync.scan());
+ipcMain.handle('lanSyncReq', async (e, ip, port, op, body, me) => { try { return { ok: true, res: await lansync.request(String(ip), Number(port), String(op), body, me) }; } catch (err) { return { ok: false, error: String(err && err.message || err) }; } });
 const lan = require('./lanpair.js');
 ipcMain.handle('lanHost', async (e, code) => {
   try { return await lan.startHost(String(code), reason => { try { e.sender.send('lan', reason); } catch (_) {} }); }

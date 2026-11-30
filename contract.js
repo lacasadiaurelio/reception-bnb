@@ -73,7 +73,7 @@ function vContratti(top, view) {
   if (UI.ctpl == null || !T[UI.ctpl]) UI.ctpl = 0;
   const i = UI.ctpl, t = T[i];
   const list = T.map((x, k) => `<a class="alj ${k === i ? 'on' : ''}" data-ct="sel" data-i="${k}"><b>${esc(x.name || 'Senza nome')}</b><span class="albot"><small>${x.text ? (x.text.length > 1000 ? Math.round(x.text.length / 100) / 10 + 'k caratteri' : x.text.length + ' caratteri') : 'Testo vuoto'}</small></span></a>`).join('');
-  const intro = `<div class="card"><h3>Contratti di locazione</h3><p class="mut" style="margin:0">Crea un contratto per ogni tipo di locazione e incolla il testo. Nel testo scrivi i <b>campi</b> tra graffe, come <b>{nome}</b> o <b>{dal}</b>: dalla scheda di una prenotazione il programma li riempie e puoi stamparlo, o salvarlo in PDF, e farlo firmare in alloggio. Il testo resta <b>solo su questo PC</b>, non va su Google e non si sincronizza.</p></div>`;
+  const intro = `<div class="card"><h3>Contratti di locazione</h3><p class="mut" style="margin:0">Crea un contratto per ogni tipo di locazione e incolla il testo. Nel testo scrivi i <b>campi</b> tra graffe, come <b>{nome}</b> o <b>{dal}</b>: dalla scheda di una prenotazione il programma li riempie e puoi stamparlo, o salvarlo in PDF, e farlo firmare in alloggio. Il testo resta <b>solo su questo PC</b>, non passa da internet e non si sincronizza con gli altri PC.</p></div>`;
   if (!t) { view.innerHTML = `<div class="alsplit"><div class="alside"><div class="card" style="padding:8px"><p class="mut" style="margin:8px">Nessun contratto.</p></div></div><div class="stack">${intro}<div class="card"><p class="mut" style="margin-top:0">Non hai ancora nessun contratto.</p><button class="pri" data-ct="importnew">Importa da file…</button> <button data-ct="add">+ Crea il primo contratto</button></div></div></div>`; return; }
   const toks = CTR_TOKENS.map(([k, l]) => `<button class="sm" type="button" data-ct="tok" data-k="${k}" title="${esc(l)}">{${k}}</button>`).join(' ');
   const miss = ctrMissing(t.text);
@@ -123,7 +123,7 @@ function ctrSection(b) {
   const T = ctrTpls(), g = ctrOf(b.id);
   const f = (k, l, ph, type) => `<label class="f"><span>${l}</span><input type="${type || 'text'}" data-cg="${k}" value="${esc(g[k] || '')}" placeholder="${esc(ph || '')}" style="width:100%"></label>`;
   return `<section class="bk-sec"><h4>Dati per il contratto</h4>
-    <div class="mut" style="margin-bottom:8px">Nome, date e importi li prende dalla prenotazione. Qui inserisci i dati dal documento: restano solo su questo PC, non vanno su Google e non si sincronizzano.</div>
+    <div class="mut" style="margin-bottom:8px">Nome, date e importi li prende dalla prenotazione. Qui inserisci i dati dal documento: restano solo su questo PC, non si sincronizzano con gli altri PC.</div>
     <div class="grid g3">${f('nascita_luogo', 'Nato a', 'Città (prov.)')}${f('nascita_data', 'Data di nascita', '', 'date')}${f('cf', 'Codice fiscale')}</div>
     <div class="grid g3">${f('residenza', 'Residente a', 'Città (prov.)')}${f('indirizzo', 'Indirizzo', 'Via/piazza e numero')}<span></span></div></section>`;
 }

@@ -264,7 +264,6 @@ function notifiche() {
   if (errs.length) n.push({ k: 'err:' + errs.map(x => x.k + x.m).join('|'), l: 'warn', t: 'Sincronizzazione dei calendari con problemi', h: errs.map(x => esc(x.t) + ' (' + esc(x.m) + ')').join('; ') });
   const nofeed = S.units.filter(u => u.active && !activeFeeds(u).length).length;
   if (nofeed === S.units.filter(u => u.active).length && S.units.some(u => u.active)) n.push({ k: 'nofeed', l: 'warn', t: 'Nessun calendario collegato', h: 'Inserisci gli indirizzi iCal in <a href="#" data-nav="appartamenti">Alloggi</a>.' });
-  if (typeof syCfg === 'function' && syCfg() && SYNC.st === 'err') n.push({ k: 'sy:' + SYNC.msg, l: 'warn', t: 'Sincronizzazione Google non riuscita', h: esc(SYNC.msg || '') + ' <a href="#" data-nav="impostazioni">Apri Impostazioni</a>' });
   const off = S.settings.notifOff || {};
   return n.filter(x => !off[x.k]);
 }
@@ -464,7 +463,7 @@ function vImpostazioni(top, view) {
       <div class="row"><button type="button" class="sm" data-wa="prev">Mostra un esempio</button>${DEFAULT_TPL[k] ? '<button type="button" class="sm" data-wa="reset" title="Rimette il testo di esempio del programma">Ripristina il testo di esempio</button>' : ''}<button type="button" class="sm dng" data-wa="del">Elimina questo messaggio</button></div>
       <div class="mut" data-wa-pv style="white-space:pre-wrap;margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:10px" hidden></div></div>`).join('');
   const syn = syncCard() + syProt();
-  const SEC = [['att', 'Dati dell\'attività', 'Nome, contatti, logo', att], ['msg', 'Messaggi WhatsApp', 'Testi pronti per gli ospiti', msg], ['prev', 'Preventivi e prenotazioni', 'Acconto, servizi, condizioni', prev], ['lnk', 'Collegamenti', 'Alloggiati, Questura, tassa di soggiorno', lks], ['bkp', 'Backup dei dati', s.backupDir ? 'Attivo' : 'Non ancora attivo', bkp], ['syn', 'Sincronizzazione', syCfg() ? (SYNC.st === 'err' ? 'Attiva · non sincronizzato' : 'Attiva · collegata a Google') : 'Più PC · facoltativa', syn], ['upd', 'Aggiornamenti', 'Versione ' + APPVER, upd]];
+  const SEC = [['att', 'Dati dell\'attività', 'Nome, contatti, logo', att], ['msg', 'Messaggi WhatsApp', 'Testi pronti per gli ospiti', msg], ['prev', 'Preventivi e prenotazioni', 'Acconto, servizi, condizioni', prev], ['lnk', 'Collegamenti', 'Alloggiati, Questura, tassa di soggiorno', lks], ['bkp', 'Backup dei dati', s.backupDir ? 'Attivo' : 'Non ancora attivo', bkp], ['syn', 'Sincronizzazione', syCfg() ? (SYNC.st === 'err' ? 'Attiva · problema' : SYNC.st === 'none' ? 'Attiva · in attesa degli altri PC' : 'Attiva · stessa rete Wi-Fi') : 'Più PC · facoltativa', syn], ['upd', 'Aggiornamenti', 'Versione ' + APPVER, upd]];
   if (!SEC.some(x => x[0] === UI.setsec)) UI.setsec = 'att';
   const cur = SEC.find(x => x[0] === UI.setsec);
   view.innerHTML = `<div class="alsplit"><div class="alside">${SEC.map(x => `<a class="alj ${x[0] === UI.setsec ? 'on' : ''}" data-ssel="${x[0]}"><b>${x[1]}</b><small>${esc(x[2])}</small></a>`).join('')}</div><div class="stack">${cur[3]}</div></div>`;
@@ -1055,7 +1054,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.sel && 
     if (confirm('Sono stati trovati dati di una versione precedente di questo programma (prenotazioni e impostazioni).\n\nOK = importali\nAnnulla = parti da zero')) loaded = await api.legacyImport();
   }
   S = loaded && loaded.units ? loaded : defaultState();
-  S.settings = Object.assign(defaultState().settings, S.settings); if (!Array.isArray(S.settings.tplOrder)) S.settings.tpl = Object.assign({}, DEFAULT_TPL, S.settings.tpl); if (!S.settings.tplNames || typeof S.settings.tplNames !== 'object') S.settings.tplNames = {};
+  S.settings = Object.assign(defaultState().settings, S.settings); delete S.settings.sync; if (!Array.isArray(S.settings.tplOrder)) S.settings.tpl = Object.assign({}, DEFAULT_TPL, S.settings.tpl); if (!S.settings.tplNames || typeof S.settings.tplNames !== 'object') S.settings.tplNames = {};
   S.settings.brand = Object.assign(defaultState().settings.brand, S.settings.brand);
   if (!Array.isArray(S.settings.links) || S.settings.links.length < 3) { const dl = defaultLinks(), cur = Array.isArray(S.settings.links) ? S.settings.links : []; S.settings.links = dl.map((x, i) => cur[i] || x); }
   S.bookings.forEach(b => { if (b.source === 'whatsapp') b.source = 'direct'; });
