@@ -1,7 +1,4 @@
-## Novità della 1.10.1
+## Novità della 1.10.2
 
-- **Contratto nella scheda prenotazione**: nuovo riquadro "Contratto" a destra, sotto WhatsApp, con la scelta del tipo di contratto e il pulsante Stampa.
-- **Diretta o già pagata**: per ogni contratto puoi indicare se si usa per prenotazioni dirette o per Booking/Airbnb già pagate; la scheda propone quello giusto.
-- Il contratto si può stampare anche per le prenotazioni importate da Booking e dagli altri calendari.
-- **Carica contratto da file**: Word, PDF, ODT, RTF, testo, HTML.
-- Corretto un problema che impediva di caricare un file nel contratto.
+- **Contratti**: nuovo pulsante "Importa da file…" per caricare un contratto dal computer (Word, PDF, ODT, RTF, testo). Il programma riconosce da solo i campi (nome, nascita, residenza, codice fiscale, date).
+- **Anteprima prima di stampare**: "Stampa contratto" mostra prima il contratto compilato, poi si stampa.
