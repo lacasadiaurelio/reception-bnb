@@ -1,5 +1,4 @@
-## Novità della 1.11.3
+## Novità della 1.11.4
 
-- **Messaggi**: la sezione si chiama ora "Messaggi". Ogni messaggio ha il suo canale di invio: WhatsApp, Telegram o email (con oggetto). Nella scheda prenotazione il pulsante cambia in base al canale.
-- Tolta la scheda con orari di check-in/out, dotazioni e altri contatti: il testo dei messaggi si scrive per intero nel messaggio.
-- L'avviso di aggiornamento resta in basso nella prima colonna.
+- **Messaggi**: il testo è uno solo e il canale si sceglie al momento dell'invio. Nella scheda prenotazione ci sono tre pulsanti con icona: WhatsApp, Telegram ed Email, più "Copia testo".
+- Per le email si può impostare l'oggetto di ogni messaggio.
