@@ -1,6 +1,4 @@
-## Novità della 1.11.0
+## Novità della 1.11.1
 
-- **Sincronizzazione tra PC sulla stessa Wi-Fi, senza Google**: si collegano i computer con un PIN di 6 cifre e restano allineati da soli. Niente account, niente internet, dati cifrati. Funziona con due, tre o più PC.
-- **Importante**: il vecchio collegamento con Google Fogli non esiste più. Se lo usavi, i dati restano su ogni PC: abbina di nuovo i computer da Impostazioni › Sincronizzazione.
-- **Messaggi WhatsApp**: ora puoi creare ed eliminare i messaggi.
-- Tolta la scheda "Preventivi e prenotazioni" dalle Impostazioni.
+- **Backup in Documenti**: di base le copie di sicurezza vanno nella cartella Documenti del PC. In Impostazioni › Backup dei dati puoi cambiare cartella e spostare anche le copie già fatte.
+- **Messaggi WhatsApp**: la conferma breve non è più tra i messaggi di base; resta "Conferma prenotazione" con il testo completo.

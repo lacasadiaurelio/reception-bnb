@@ -1,7 +1,7 @@
 {
   "name": "reception-bnb",
   "productName": "Reception",
-  "version": "1.11.0",
+  "version": "1.11.1",
   "description": "Reception - gestionale per B&B e appartamenti: calendario, prenotazioni, iCal Booking, preventivi, spese e report.",
   "main": "main.js",
   "license": "UNLICENSED",
