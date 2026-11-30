@@ -154,6 +154,11 @@ function ctrBind(dlg, b, read) {
       const v = ctrVals(o), txt = ctrFill(t.text, v), left = ['nome', 'nascita_luogo', 'nascita_data', 'residenza', 'indirizzo', 'cf'].filter(x => !v[x]).length;
       if (left && !confirm('Mancano ancora ' + left + ' dati dell\'ospite: nel contratto resteranno righe vuote da compilare a penna. Stampo lo stesso?')) return;
       const h = '<html><head><meta charset="utf-8"><style>body{font:12px/1.5 Arial,sans-serif;margin:34px;color:#111}pre{white-space:pre-wrap;font:inherit;margin:0}</style></head><body><pre>' + esc(txt) + '</pre></body></html>';
+      const pv = document.createElement('dialog'); pv.style.width = 'min(860px,95vw)';
+      pv.innerHTML = '<div class="h">Anteprima del contratto</div><div class="b"><iframe class="pv" sandbox="" style="height:64vh" srcdoc="' + esc(h) + '"></iframe></div><div class="ft"><button type="button" data-x="no">Chiudi</button><button type="button" class="pri" data-x="ok">Stampa</button></div>';
+      document.body.appendChild(pv); pv.showModal();
+      const go = await new Promise(res => { pv.addEventListener('click', ev => { const x = ev.target.closest('[data-x]'); if (x) res(x.dataset.x === 'ok'); }); pv.addEventListener('close', () => res(false)); });
+      pv.close(); pv.remove(); if (!go) return;
       const r = await api.printHtml(h); msg(r && r.ok ? 'Contratto inviato alla stampante.' : (r && r.reason && r.reason !== 'cancelled' && r.reason !== 'Print job canceled' ? 'Stampa non riuscita: ' + r.reason : 'Stampa annullata.'));
     }
   }));
