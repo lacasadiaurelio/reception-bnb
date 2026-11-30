@@ -22,6 +22,7 @@ const GS = 'LMMGVSD';
 
 const DEFAULT_TPL = {
   conferma: 'Ciao {nome}, confermiamo la tua prenotazione ({appartamento}) dal {arrivo} al {partenza}. Totale {totale}, acconto {acconto}. Grazie!',
+  completa: 'Grazie per aver scelto {attivita}, la prenotazione a nome {nomecompleto} è confermata! 🏖️\n\n{alloggio}\nArrivo: {arrivo_lungo} - check-in {orario_checkin}\nPartenza: {partenza_lunga} - check-out {orario_checkout}\n{ospiti} ospiti, {notti} notti\nCosto locazione: {totale}\n\nPer questioni organizzative sarebbe gradita la comunicazione dell\'orario di arrivo.\n\n{dotazioni}\n\nPer altre informazioni ecco i nostri contatti:\n{contatti}',
   indicazioni: 'Ciao {nome}, ti aspettiamo il {arrivo}. Appena sei in arrivo scrivimi qui su WhatsApp così ti accolgo e ti consegno le chiavi. A presto!',
   saldo: 'Ciao {nome}, ti ricordo il saldo di {saldo} per il soggiorno dal {arrivo} al {partenza}. Grazie!',
   saluto: 'Ciao {nome}, grazie per aver scelto di soggiornare da noi! Speriamo che il soggiorno sia piaciuto: ti aspettiamo la prossima volta.'
@@ -36,7 +37,7 @@ function defaultState() {
       backupDir: '', depositPct: 30,
       brand: { name: '', phone: '', email: '', address: '', site: '', logo: '' },
       inclusi: '', links: defaultLinks(), taxDay: '', notifOff: {},
-      tplNames: {}, condizioni: '', videos: '', tpl: Object.assign({}, DEFAULT_TPL)
+      tplNames: {}, checkin: '', checkout: '', dotazioni: '', contattiExtra: '', condizioni: '', videos: '', tpl: Object.assign({}, DEFAULT_TPL)
     }
   };
 }
@@ -112,7 +113,10 @@ const needsBlock = b => (b.source === 'direct' || b.source === 'whatsapp') && b.
 function fill(tpl, b) {
   const u = unitOf(b.unitId) || {};
   const saldo = (Number(b.total) || 0) - (b.depositPaid ? (Number(b.deposit) || 0) : 0) - (b.balancePaid ? ((Number(b.total) || 0) - (Number(b.deposit) || 0)) : 0);
-  const map = { nome: (b.guest || '').split(' ')[0] || '', appartamento: u.name || '', alloggio: u.name || '', arrivo: itDate(b.in), partenza: itDate(b.out), totale: eur(b.total), acconto: eur(b.deposit), saldo: eur(saldo > 0 ? saldo : 0) };
+  const st = S.settings, br = st.brand || {}, mesi = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+  const lung = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? (+d.slice(8)) + ' ' + mesi[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4) : '';
+  const cont = [br.phone && 'Tel/WhatsApp: ' + br.phone, br.email && 'Email: ' + br.email, br.site && 'Sito: ' + br.site, br.address && 'Indirizzo: ' + br.address, (st.contattiExtra || '').trim()].filter(Boolean).join('\n');
+  const map = { nomecompleto: b.guest || '', attivita: br.name || '', notti: b.in && b.out && b.out > b.in ? String(nightsBetween(b.in, b.out)) : '', ospiti: b.guests ? String(b.guests) : '', arrivo_lungo: lung(b.in), partenza_lunga: lung(b.out), orario_checkin: st.checkin || '', orario_checkout: st.checkout || '', dotazioni: (st.dotazioni || '').trim(), contatti: cont, nome: (b.guest || '').split(' ')[0] || '', appartamento: u.name || '', alloggio: u.name || '', arrivo: itDate(b.in), partenza: itDate(b.out), totale: eur(b.total), acconto: eur(b.deposit), saldo: eur(saldo > 0 ? saldo : 0) };
   return tpl.replace(/\{(\w+)\}/g, (m, k) => k in map ? map[k] : m);
 }
 const phoneDigits = p => { let d = String(p || '').replace(/[^\d+]/g, ''); if (d.startsWith('+')) d = d.slice(1); else if (d.startsWith('00')) d = d.slice(2); else if (d.length === 10 && d.startsWith('3')) d = '39' + d; return d; };
@@ -395,7 +399,7 @@ function vPrenotazioni(top, view) {
 function monthBookings(ym) { return S.bookings.filter(b => active(b) && (b.source === 'direct' || b.source === 'whatsapp') && b.in.slice(0, 7) === ym); }
 
 /* --- appartamenti / impostazioni: campi legati con data-path --- */
-const TPL_KEYS = [['conferma', 'Conferma prenotazione'], ['indicazioni', 'Indicazioni di arrivo'], ['saldo', 'Promemoria saldo'], ['saluto', 'Saluto finale']];
+const TPL_KEYS = [['conferma', 'Conferma prenotazione'], ['completa', 'Conferma completa'], ['indicazioni', 'Indicazioni di arrivo'], ['saldo', 'Promemoria saldo'], ['saluto', 'Saluto finale']];
 const tplName = k => String(((S.settings.tplNames || {})[k]) || '').trim() || (TPL_KEYS.find(x => x[0] === k) || [0, k])[1];
 function defaultLinks() { return [{ name: 'Alloggiati Web', url: 'https://alloggiatiweb.poliziadistato.it/PortaleAlloggiati/' }, { name: 'Portale delle Questure', url: 'https://questure.poliziadistato.it/' }, { name: 'Tassa di soggiorno', url: '' }]; }
 function linkUrl(u) { u = String(u || '').trim(); if (!u) return ''; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; return /^https?:\/\/[^\s]+\.[^\s]+/i.test(u) ? u : ''; }
@@ -444,8 +448,16 @@ function vImpostazioni(top, view) {
   const prev = `<div class="card"><h3>Preventivi e prenotazioni</h3><div class="grid g3">${inp('settings.depositPct', 'Acconto predefinito (%)', 'number', 'min="0" max="100"')}</div>
     ${area('settings.inclusi', 'Servizi inclusi (testo nei preventivi)', 3)}${area('settings.condizioni', 'Condizioni / regole (testo nei preventivi)', 4, 'Es. cauzione, tassa di soggiorno, orari di arrivo e partenza, politica di cancellazione…')}${area('settings.videos', 'Link video generali (una per riga: titolo|https://…)', 3, 'Canale YouTube|https://…')}</div>`;
   const lks = `<div class="card"><h3>Collegamenti utili</h3><p class="mut" style="margin-top:0">Compaiono come pulsanti nel Riepilogo. Scrivi il nome e l'indirizzo del sito. Per la tassa di soggiorno usa il portale del tuo Comune, che cambia da paese a paese. Lascia vuoto l'indirizzo per nascondere un pulsante.</p>${[0, 1, 2].map(i => `<div class="grid g2" style="margin-bottom:6px">${inp('settings.links.' + i + '.name', 'Nome del pulsante')}${inp('settings.links.' + i + '.url', 'Indirizzo del sito', 'text', 'placeholder="https://…"')}</div>`).join('')}<div class="grid g3" style="margin-top:6px">${inp('settings.taxDay', 'Giorno del mese per il versamento della tassa di soggiorno', 'number', 'min="1" max="31" placeholder="es. 16"')}</div><p class="mut" style="margin:4px 0 10px">Dal giorno indicato, ogni mese, il pulsante della tassa si evidenzia nel Riepilogo e compare una notifica, finché non la elimini o premi "Segna come fatto". Lascia vuoto per non avere promemoria.</p><div class="row"><button data-act="resetlinks">Ripristina i collegamenti iniziali</button></div></div>`;
-  const msg = `<div class="card"><h3>Messaggi WhatsApp</h3><p class="mut" style="margin:0">Testi pronti da inviare agli ospiti. Segnaposto disponibili: {nome} {alloggio} {arrivo} {partenza} {totale} {acconto} {saldo}</p></div>` +
-    TPL_KEYS.map(([k, l]) => `<div class="card"><h3>${esc(tplName(k))}</h3><label class="f"><span>Titolo del messaggio</span><input type="text" data-path="settings.tplNames.${k}" value="${esc((S.settings.tplNames || {})[k] || '')}" placeholder="${esc(l)}" style="width:100%"></label><label class="f"><span>Testo</span><textarea rows="7" data-path="settings.tpl.${k}" style="width:100%">${esc(getPath(S, 'settings.tpl.' + k))}</textarea></label></div>`).join('');
+  const WTOK = [['nome', 'Nome (solo il primo)'], ['nomecompleto', 'Nome e cognome'], ['alloggio', 'Nome alloggio'], ['arrivo', 'Arrivo 29/08/2026'], ['arrivo_lungo', 'Arrivo 29 agosto 2026'], ['partenza', 'Partenza 31/08/2026'], ['partenza_lunga', 'Partenza 31 agosto 2026'], ['notti', 'Numero notti'], ['ospiti', 'Numero ospiti'], ['totale', 'Totale'], ['acconto', 'Acconto'], ['saldo', 'Saldo'], ['orario_checkin', 'Orario check-in'], ['orario_checkout', 'Orario check-out'], ['dotazioni', 'Elenco dotazioni e regole'], ['contatti', 'Contatti'], ['attivita', 'Nome attività']];
+  const msg = `<div class="card"><h3>Messaggi WhatsApp</h3><p class="mut" style="margin:0 0 10px">Testi pronti da inviare agli ospiti. Nel testo usa i <b>segnaposto</b> tra graffe (si riempiono dalla prenotazione): clicca un pulsante per inserirlo dove si trova il cursore. Vanno bene anche le emoji (✅ ❌ 🏖️).</p>
+      <div class="grid g2">${inp('settings.checkin', 'Orario di check-in', 'text', 'placeholder="es. dopo le 15:00"')}${inp('settings.checkout', 'Orario di check-out', 'text', 'placeholder="es. entro le 10:00"')}</div>
+      ${area('settings.dotazioni', 'Dotazioni e regole ({dotazioni})', 5, '✅ Biancheria\n❌ Vietato fumare')}
+      ${area('settings.contattiExtra', 'Altri contatti da aggiungere a {contatti} (Maps, social…)', 3, 'Instagram: …')}
+      <p class="mut" style="margin:6px 0 0;font-size:12px">{contatti} usa anche telefono, email, sito e indirizzo di "Dati dell'attività".</p></div>` +
+    TPL_KEYS.map(([k, l]) => `<div class="card" data-wk="${k}"><h3>${esc(tplName(k))}</h3><label class="f"><span>Titolo del messaggio</span><input type="text" data-path="settings.tplNames.${k}" value="${esc((S.settings.tplNames || {})[k] || '')}" placeholder="${esc(l)}" style="width:100%"></label><label class="f"><span>Testo</span><textarea rows="${k === 'completa' ? 16 : 7}" data-path="settings.tpl.${k}" style="width:100%">${esc(getPath(S, 'settings.tpl.' + k))}</textarea></label>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${WTOK.map(([t, d]) => `<button type="button" class="sm" data-wa="tok" data-k="${t}" title="${esc(d)}">{${t}}</button>`).join('')}</div>
+      <div class="row"><button type="button" class="sm" data-wa="prev">Mostra un esempio</button><button type="button" class="sm" data-wa="reset" title="Rimette il testo di esempio del programma">Ripristina il testo di esempio</button></div>
+      <div class="mut" data-wa-pv style="white-space:pre-wrap;margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:10px" hidden></div></div>`).join('');
   const syn = syncCard() + syProt();
   const SEC = [['att', 'Dati dell\'attività', 'Nome, contatti, logo', att], ['msg', 'Messaggi WhatsApp', 'Testi pronti per gli ospiti', msg], ['prev', 'Preventivi e prenotazioni', 'Acconto, servizi, condizioni', prev], ['lnk', 'Collegamenti', 'Alloggiati, Questura, tassa di soggiorno', lks], ['bkp', 'Backup dei dati', s.backupDir ? 'Attivo' : 'Non ancora attivo', bkp], ['syn', 'Sincronizzazione', syCfg() ? (SYNC.st === 'err' ? 'Attiva · non sincronizzato' : 'Attiva · collegata a Google') : 'Più PC · facoltativa', syn], ['upd', 'Aggiornamenti', 'Versione ' + APPVER, upd]];
   if (!SEC.some(x => x[0] === UI.setsec)) UI.setsec = 'att';
@@ -586,7 +598,7 @@ function openBooking(id, pre) {
       <label class="f" style="margin-top:10px"><span>Note</span><textarea name="notes" rows="3">${esc(b.notes)}</textarea></label></section>
   </div><aside class="bk-side"><div class="sumcard"><div class="mut">Notti</div><div class="big" id="sn">—</div></div>
     <div class="sumcard"><div class="row"><span class="mut sp">Totale</span><b id="st">—</b></div><div class="row"><span class="mut sp">Acconto</span><b id="sd">—</b></div><div class="row"><span class="mut sp">Da incassare</span><b id="ss" style="color:var(--amber)">—</b></div></div>
-    ${isNew ? '' : `<div class="sumcard"><div class="mut" style="margin-bottom:6px">Messaggio WhatsApp</div><select id="tplsel" style="width:100%;margin-bottom:8px">${TPL_KEYS.map(([k]) => `<option value="${k}">${esc(tplName(k))}</option>`).join('')}</select><div class="row"><button type="button" class="wa sm" id="wabtn">Apri WhatsApp</button><button type="button" class="sm" id="cpbtn">Copia testo</button></div></div>`}
+    ${isNew ? '' : `<div class="sumcard"><div class="mut" style="margin-bottom:6px">Messaggio WhatsApp</div><select id="tplsel" style="width:100%;margin-bottom:8px">${TPL_KEYS.map(([k]) => `<option value="${k}">${esc(tplName(k))}</option>`).join('')}</select><textarea id="wapv" rows="6" style="width:100%;margin-bottom:8px;font-size:12px" title="Puoi modificare il testo prima di inviarlo"></textarea><div class="row"><button type="button" class="wa sm" id="wabtn">Apri WhatsApp</button><button type="button" class="sm" id="cpbtn">Copia testo</button></div></div>`}
     ${isNew || b.source === 'block' ? '' : ctrCard(b)}
     ${isNew || ical || b.source === 'block' || b.source === 'booking' ? '' : `<div class="sumcard"><div class="mut" style="margin-bottom:6px">Ricevuta${b.receiptNo ? ' n. ' + esc(b.receiptNo) : ''}</div><div class="row"><button type="button" class="sm" id="rcpbtn">Crea ricevuta (PDF)</button></div><div class="mut" id="rcpmsg" style="font-size:12px;margin-top:6px">Si crea dai pagamenti segnati come ricevuti.</div></div>`}
   </aside></div></div><div class="ft">${isNew || ical ? '' : '<button type="button" class="dng" id="delb" style="margin-right:auto">Elimina</button>'}<button type="button" id="cancelb">Chiudi</button><button type="submit" class="pri" id="saveb" value="ok">Salva</button></div></form>`;
@@ -618,7 +630,13 @@ function openBooking(id, pre) {
   const del = dlg.querySelector('#delb'); if (del) del.onclick = () => { if (confirm('Eliminare definitivamente? Per liberare le date conserva lo storico con lo stato "Annullata".')) { S.bookings = S.bookings.filter(x => x.id !== b.id); save(); dlg.close(); render(); } };
   const wa = dlg.querySelector('#wabtn');
   if (wa) {
-    const txt = () => fill(S.settings.tpl[dlg.querySelector('#tplsel').value], Object.assign({}, b, read()));
+    const pv = dlg.querySelector('#wapv'); let dirty = false;
+    const gen = () => fill(S.settings.tpl[dlg.querySelector('#tplsel').value] || '', Object.assign({}, b, read()));
+    const refresh = () => { if (!dirty) pv.value = gen(); };
+    pv.addEventListener('input', () => { dirty = true; });
+    dlg.querySelector('#tplsel').addEventListener('change', () => { dirty = false; refresh(); });
+    f.addEventListener('input', refresh); f.addEventListener('change', refresh); refresh();
+    const txt = () => pv.value;
     wa.onclick = () => { const p = f.elements.phone.value; if (!p) { alert('Inserisci il telefono dell\'ospite.'); return; } api.openExternal(waLink(p, txt())); };
     dlg.querySelector('#cpbtn').onclick = async () => { await navigator.clipboard.writeText(txt()); toast('Testo copiato'); };
   }
@@ -1051,3 +1069,17 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.sel && 
   if (typeof syncStart === 'function') syncStart();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncAll(false); });
 })();
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-wa]'); if (!b) return; e.preventDefault();
+  const card = b.closest('[data-wk]'), k = card && card.dataset.wk, ta = card && card.querySelector('textarea');
+  if (!ta) return;
+  if (b.dataset.wa === 'tok') { const a = ta.selectionStart, z = ta.selectionEnd, ins = '{' + b.dataset.k + '}'; ta.value = ta.value.slice(0, a) + ins + ta.value.slice(z); ta.selectionStart = ta.selectionEnd = a + ins.length; ta.focus(); ta.dispatchEvent(new Event('input', { bubbles: true })); }
+  else if (b.dataset.wa === 'prev') {
+    const pv = card.querySelector('[data-wa-pv]'), u = S.units.find(x => x.active) || S.units[0] || {};
+    const d = new Date(), iso = x => new Date(d.getTime() + x * 864e5).toISOString().slice(0, 10);
+    const ex = { id: 'x', unitId: u.id, guest: 'Mario Rossi', in: iso(30), out: iso(32), guests: 2, total: 300, deposit: 90 };
+    pv.hidden = !pv.hidden; pv.textContent = fill(ta.value, ex);
+  }
+  else if (b.dataset.wa === 'reset') { if (!DEFAULT_TPL[k] || !confirm('Sostituisco il testo con quello di esempio del programma?')) return; ta.value = DEFAULT_TPL[k]; ta.dispatchEvent(new Event('input', { bubbles: true })); }
+});
