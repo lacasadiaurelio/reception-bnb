@@ -6,7 +6,7 @@ contextBridge.exposeInMainWorld('api', {
   exportFile: call('exportFile'), importBookingPdf: call('importBookingPdf'), importFile: call('importFile'),
   version: call('version'), copyText: call('copyText'), refocus: call('refocus'), legacyFound: call('legacyFound'), legacyImport: call('legacyImport'), updCheck: call('updCheck'), updDownload: call('updDownload'), updInstall: call('updInstall'),
   lanHost: call('lanHost'), lanStop: call('lanStop'), lanScan: call('lanScan'), lanPair: call('lanPair'),
-  importDoc: call('importDoc'),
+  importDoc: call('importDoc'), defaultBackup: call('defaultBackup'), moveBackups: call('moveBackups'),
   lanSyncStart: call('lanSyncStart'), lanSyncStop: call('lanSyncStop'), lanSyncScan: call('lanSyncScan'), lanSyncReq: call('lanSyncReq'), lanSyncOut: call('lanSyncOut'),
   onLanSync: cb => ipcRenderer.on('lanSyncIn', (e, id, op, body, me, from) => cb(id, op, body, me, from)),
   onLan: cb => ipcRenderer.on('lan', (e, r) => cb(r)),

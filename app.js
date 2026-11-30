@@ -444,8 +444,8 @@ function vImpostazioni(top, view) {
   const s = S.settings, B = 'settings.brand.';
   const us = { idle: '', checking: 'Controllo in corso…', none: 'Hai già l\'ultima versione.', dev: 'Controllo disponibile solo nel programma installato.', error: 'Impossibile controllare ora: ' + (UPD.m || ''), available: 'Nuova versione ' + UPD.v + ' disponibile.', progress: 'Scaricamento… ' + UPD.pct + '%', ready: 'Aggiornamento pronto.' }[UPD.s] || '';
   const upd = `<div class="card"><h3>Aggiornamenti</h3><div class="row"><span>Versione installata: <b>${esc(APPVER)}</b></span><button data-upd="check">Controlla aggiornamenti</button>${UPD.s === 'available' ? '<button class="pri" data-upd="download">Aggiorna ora</button>' : ''}${UPD.s === 'ready' ? '<button class="pri" data-upd="install">Riavvia e installa</button>' : ''}</div><div class="mut" style="margin-top:6px">${esc(us)}</div>${UPD.notes && ['available', 'progress', 'ready'].includes(UPD.s) ? `<div class="mut" style="white-space:pre-line;margin-top:8px">${esc(UPD.notes)}</div>` : ''}</div>`;
-  const bkp = `<div class="card" id="bkcard"><h3>Backup dei dati</h3><p class="mut" style="margin-top:0">Ad ogni salvataggio il programma copia i dati in questa cartella (un file al giorno, ultimi 60 giorni). Scegli una cartella su OneDrive o su un disco esterno: se il PC si rompe, i dati sono al sicuro.</p>
-    <input readonly value="${esc(s.backupDir || 'Nessuna cartella scelta')}" style="width:100%;margin-bottom:8px"><div class="row"><button data-act="backupdir">Scegli cartella…</button><button data-act="exportall">Esporta copia ora…</button><button data-act="importall" class="dng">Ripristina da file…</button></div></div>`;
+  const bkp = `<div class="card" id="bkcard"><h3>Backup dei dati</h3><p class="mut" style="margin-top:0">Ad ogni salvataggio il programma copia i dati in questa cartella (un file al giorno, ultimi 60 giorni). Di base è la cartella <b>Documenti</b> del PC; per maggiore sicurezza puoi spostarla su OneDrive o su un disco esterno: se il PC si rompe, i dati sono al sicuro.</p>
+    <input readonly value="${esc(s.backupDir || 'Nessuna cartella')}" style="width:100%;margin-bottom:8px"><div class="row"><button data-act="backupdir">Cambia cartella…</button><button data-act="backupdefault" title="Torna alla cartella Documenti">Usa Documenti</button><button data-act="exportall">Esporta copia ora…</button><button data-act="importall" class="dng">Ripristina da file…</button></div></div>`;
   const att = `<div class="card"><h3>Dati dell'attività <span class="mut" style="text-transform:none;letter-spacing:0">(compaiono nei preventivi)</span></h3><div class="grid g2">${inp(B + 'name', 'Nome')}${inp(B + 'phone', 'Telefono / WhatsApp')}${inp(B + 'email', 'Email')}${inp(B + 'site', 'Sito')}</div>${inp(B + 'address', 'Indirizzo')}
     <div class="row" style="margin:10px 0"><div>${s.brand.logo ? `<img src="${s.brand.logo}" style="height:50px">` : '<span class="mut">Nessun logo</span>'}</div><button data-act="logo">Scegli logo…</button>${s.brand.logo ? '<button class="dng" data-act="dellogo">Rimuovi</button>' : ''}</div>
     <div class="row"><button class="dng" data-act="resetbrand">Azzera dati dell'attività</button><span class="mut">Svuota nome, contatti, logo, testi e link dei preventivi.</span></div></div>`;
@@ -711,7 +711,16 @@ document.addEventListener('click', async e => {
   if (d.act === 'logo') { const img = await api.chooseImage(400); if (img) { S.settings.brand.logo = img; save(); render(); } return; }
   if (d.act === 'resetbrand') { if (confirm('Svuotare nome, contatti, logo, servizi inclusi, condizioni e link video? Le prenotazioni non vengono toccate.')) { S.settings.brand = { name: '', phone: '', email: '', address: '', site: '', logo: '' }; S.settings.inclusi = ''; S.settings.condizioni = ''; S.settings.videos = ''; save(); render(); toast('Dati dell\'attività azzerati'); } return; }
   if (d.act === 'dellogo') { S.settings.brand.logo = ''; save(); return render(); }
-  if (d.act === 'backupdir') { const f = await api.chooseFolder(); if (f) { S.settings.backupDir = f; save(); render(); toast('Cartella backup impostata'); } return; }
+  if (d.act === 'backupdir') {
+    const f = await api.chooseFolder(), old = S.settings.backupDir;
+    if (f) {
+      let moved = 0;
+      if (old && old !== f && confirm('Sposto nella nuova cartella anche le copie di sicurezza già fatte?\n\nOK = sposta (le vecchie vengono tolte dalla cartella precedente)\nAnnulla = lascia le vecchie dove sono')) moved = await api.moveBackups(old, f);
+      S.settings.backupDir = f; save(true); render(); toast(moved > 0 ? 'Cartella cambiata: spostate ' + moved + ' copie' : 'Cartella backup impostata');
+    }
+    return;
+  }
+  if (d.act === 'backupdefault') { const f = await api.defaultBackup(); if (f && f !== S.settings.backupDir) { const old = S.settings.backupDir; let moved = 0; if (old && confirm('Sposto anche le copie già fatte in Documenti?')) moved = await api.moveBackups(old, f); S.settings.backupDir = f; save(true); render(); toast(moved > 0 ? 'Spostate ' + moved + ' copie in Documenti' : 'Backup in Documenti'); } return; }
   if (d.act === 'exportall') { const p = await api.exportFile(JSON.stringify(S, null, 1), 'reception-copia-' + todayStr() + '.json'); if (p) toast('Copia salvata'); return; }
   if (d.act === 'importall') { if (!confirm('Il ripristino SOSTITUISCE tutti i dati attuali. Continuare?')) return; const o = await api.importFile(); if (o && o.units && o.bookings) { S = o; save(); render(); toast('Dati ripristinati'); } else toast('File non valido'); return; }
   if (d.act === 'csv') {
@@ -1054,6 +1063,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.sel && 
     if (confirm('Sono stati trovati dati di una versione precedente di questo programma (prenotazioni e impostazioni).\n\nOK = importali\nAnnulla = parti da zero')) loaded = await api.legacyImport();
   }
   S = loaded && loaded.units ? loaded : defaultState();
+  if (!S.settings || !S.settings.backupDir) { try { const bd = await api.defaultBackup(); if (bd) { S.settings = S.settings || {}; S.settings.backupDir = bd; } } catch (_) {} }
   S.settings = Object.assign(defaultState().settings, S.settings); delete S.settings.sync; if (!Array.isArray(S.settings.tplOrder)) S.settings.tpl = Object.assign({}, DEFAULT_TPL, S.settings.tpl); if (!S.settings.tplNames || typeof S.settings.tplNames !== 'object') S.settings.tplNames = {};
   S.settings.brand = Object.assign(defaultState().settings.brand, S.settings.brand);
   if (!Array.isArray(S.settings.links) || S.settings.links.length < 3) { const dl = defaultLinks(), cur = Array.isArray(S.settings.links) ? S.settings.links : []; S.settings.links = dl.map((x, i) => cur[i] || x); }

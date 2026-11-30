@@ -69,6 +69,18 @@ ipcMain.handle('fetchFeed', async (e, url) => {
   } catch (err) { return { ok: false, error: String(err.message || err) }; }
 });
 
+const BK_RE = /^(?:lca|reception)-backup-\d{4}-\d{2}-\d{2}\.json$/;
+/* cartella dei backup di base: Documenti del PC */
+ipcMain.handle('defaultBackup', () => { try { const d = path.join(app.getPath('documents'), 'Reception - Backup'); fs.mkdirSync(d, { recursive: true }); return d; } catch (_) { return ''; } });
+/* sposta le copie già fatte nella nuova cartella (copia e poi toglie le vecchie) */
+ipcMain.handle('moveBackups', (e, from, to) => {
+  try {
+    if (!from || !to || path.resolve(from) === path.resolve(to) || !fs.existsSync(from)) return 0;
+    fs.mkdirSync(to, { recursive: true }); let n = 0;
+    fs.readdirSync(from).filter(f => BK_RE.test(f)).forEach(f => { const dst = path.join(to, f); if (!fs.existsSync(dst)) fs.copyFileSync(path.join(from, f), dst); if (fs.existsSync(dst)) { fs.unlinkSync(path.join(from, f)); n++; } });
+    return n;
+  } catch (_) { return -1; }
+});
 ipcMain.handle('chooseFolder', async () => {
   const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] });
   return r.canceled ? null : r.filePaths[0];
